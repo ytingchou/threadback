@@ -1,0 +1,72 @@
+name: Release portable binary in Git tag
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-version'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: portable-release
+  cancel-in-progress: false
+jobs:
+  build:
+    uses: ./.github/workflows/windows.yml
+    permissions:
+      contents: read
+  release:
+    needs: build
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/download-artifact@v4
+        with:
+          name: Threadback-portable-win-x64
+          path: release
+      - name: Validate and publish immutable version tag
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version="$(tr -d '\r\n' < .github/release-version)"
+          [[ "$version" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          python - "$version" <<'PY'
+          import ast, pathlib, sys
+          tree = ast.parse(pathlib.Path('threadback/__init__.py').read_text())
+          version = next(ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Name) and t.id == '__version__' for t in n.targets))
+          assert 'v' + version == sys.argv[1], 'Release version must match application version'
+          PY
+          zip=Threadback-portable-win-x64.zip
+          checksum=Threadback-portable-win-x64.sha256
+          # Never move an existing tag. A retry can publish a missing release for the same source.
+          if git ls-remote --exit-code --tags origin "refs/tags/$version" >/dev/null; then
+            git fetch origin "refs/tags/$version:refs/tags/$version"
+            test "$(git rev-parse "$version^")" = "$GITHUB_SHA"
+            git show "$version:release/$zip" > "release/$zip"
+            git show "$version:release/$checksum" > "release/$checksum"
+          else
+            test "$(stat -c %s "release/$zip")" -lt 104857600
+            unzip -tq "release/$zip"
+            unzip -Z1 "release/$zip" | grep -Fx 'Threadback/Threadback.exe'
+            (cd release && sha256sum "$zip" > "$checksum")
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add -- "release/$zip" "release/$checksum"
+            git commit -m "Release $version portable Windows binary"
+            git tag "$version"
+            git push origin "refs/tags/$version"
+          fi
+          (cd release && sha256sum -c "$checksum")
+          # Verify the actual remote Git tag contains the ordinary binary blob.
+          git clone --depth 1 --branch "$version" "https://github.com/$GITHUB_REPOSITORY.git" "$RUNNER_TEMP/threadback-tag-check"
+          (cd "$RUNNER_TEMP/threadback-tag-check/release" && sha256sum -c "$checksum")
+          if ! gh release view "$version" >/dev/null 2>&1; then
+            gh release create "$version" "release/$zip" "release/$checksum" --verify-tag --title "Threadback $version" --notes "Windows 11 x64 portable. The same ZIP is committed under release/ in the Git tag, so clone works without release-asset downloads."
+          fi

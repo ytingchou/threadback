@@ -6,6 +6,17 @@ Windows 11 x64 portable, local-first context scratchpad. **讓每一次離開，
 
 Open [Actions](https://github.com/ytingchou/threadback/actions), choose a successful **Windows portable build** run, and download its `Threadback-portable-win-x64` artifact. Extract the outer artifact and the inner ZIP, then run `Threadback/Threadback.exe`. Keep the entire folder together. No Python installation or administrator permission is required by the packaged app. The Windows build and memory targets must still be validated on a real Windows 11 machine.
 
+## Download through Git clone (restricted networks)
+
+```powershell
+git clone --depth 1 --branch v0.1.0 https://github.com/ytingchou/threadback.git threadback-v0.1.0
+cd threadback-v0.1.0
+Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
+.\portable\Threadback\Threadback.exe
+```
+
+Each release tag contains the actual portable ZIP and SHA-256 checksum as normal Git blobs, not Git LFS pointers. The main branch stays source-only. GitHub Releases carry the same files. To publish a new version, update `threadback/__init__.py` and `.github/release-version` together on main; the Release workflow builds, tests, creates a binary commit, pushes an immutable version tag, verifies a fresh clone, then publishes the release. Manual reruns use the version file; existing tags are never overwritten.
+
 ## Workflow
 
 - Start typing directly; no title required. Every confirmed edit starts a 250 ms save timer. SQLite WAL + FULL synchronization stores committed text locally. The last uncommitted input may be lost during a forced shutdown.
