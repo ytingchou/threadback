@@ -1,47 +1,204 @@
-# 續線 Threadback — v0.1.0 preview
+<div align="center">
 
-Windows 11 x64 portable, local-first context scratchpad. **讓每一次離開，都有回來的地方。**
+# Threadback · 續線
 
-## Get the portable build
+**Capture a thought. Follow a branch. Pick up where you left off.**
 
-Open [Actions](https://github.com/ytingchou/threadback/actions), choose a successful **Windows portable build** run, and download its `Threadback-portable-win-x64` artifact. Extract the outer artifact and the inner ZIP, then run `Threadback/Threadback.exe`. Keep the entire folder together. No Python installation or administrator permission is required by the packaged app. The Windows build and memory targets must still be validated on a real Windows 11 machine.
+讓每一次離開，都有回來的地方。
 
-## Download through Git clone (restricted networks)
+A local-first, portable workspace for notes, tasks, and interrupted work on Windows.
 
-```powershell
+[![Windows build](https://github.com/ytingchou/threadback/actions/workflows/windows.yml/badge.svg)](https://github.com/ytingchou/threadback/actions/workflows/windows.yml)
+[![Release](https://img.shields.io/github/v/release/ytingchou/threadback)](https://github.com/ytingchou/threadback/releases)
+![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4)
+![Portable](https://img.shields.io/badge/portable-no%20installation-315e48)
+
+[Download](#download) · [Features](#features) · [Getting started](#getting-started) · [Keyboard shortcuts](#keyboard-shortcuts) · [Development](#development)
+
+</div>
+
+---
+
+## Overview
+
+Threadback is a desktop workspace for people who frequently switch between projects, investigate problems, write AI prompts, and handle unexpected interruptions.
+
+It keeps your writing, next steps, and return points together so you can capture a new thought without losing your place. Everything stays on your device; no account, cloud service, or AI subscription is required.
+
+## Features
+
+| Feature | Description |
+| --- | --- |
+| Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
+| Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
+| Branching thoughts | Explore a separate approach and bring selected conclusions back to the original work. |
+| Markdown workspace | Write, preview, search, and organize notes by project. |
+| Tasks and reminders | Set independent due dates and reminder times, complete tasks, snooze reminders, or reopen the source note. |
+| Context handoff | Create an editable Markdown context package for another conversation or AI tool. |
+| Local persistence | Automatically save text and work position with SQLite; recover prior revisions and deleted notes. |
+| Backup and restore | Export a consistent database backup or Markdown with metadata; restore to a new database. |
+| Desktop experience | System tray, global capture shortcut where available, and light/dark themes. |
+
+## Download
+
+**Supported target:** Windows 11 (64-bit). The portable package includes the executable and its runtime dependencies. No Python installation or administrator privileges are required.
+
+### Option 1 — GitHub Releases
+
+1. Open the [latest release](https://github.com/ytingchou/threadback/releases/latest).
+2. Download the portable ZIP.
+3. Extract the entire archive and run **Threadback.exe** in the extracted **Threadback** folder.
+
+The executable must remain alongside its bundled dependencies.
+
+### Option 2 — Clone a release tag
+
+For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
+
+Example for v0.1.0:
+
+~~~powershell
 git clone --depth 1 --branch v0.1.0 https://github.com/ytingchou/threadback.git threadback-v0.1.0
 cd threadback-v0.1.0
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
-```
+~~~
 
-Each release tag contains the actual portable ZIP and SHA-256 checksum as normal Git blobs, not Git LFS pointers. The main branch stays source-only. GitHub Releases carry the same files. To publish a new version, update `threadback/__init__.py` and `.github/release-version` together on main; the Release workflow builds, tests, creates a binary commit, pushes an immutable version tag, verifies a fresh clone, then publishes the release. Manual reruns use the version file; existing tags are never overwritten.
+The SHA-256 checksum is included in **release/Threadback-portable-win-x64.sha256**. Inspect the checksum and compare it with:
 
-## Workflow
+~~~powershell
+Get-FileHash release/Threadback-portable-win-x64.zip -Algorithm SHA256
+~~~
 
-- Start typing directly; no title required. Every confirmed edit starts a 250 ms save timer. SQLite WAL + FULL synchronization stores committed text locally. The last uncommitted input may be lost during a forced shutdown.
-- **先放這裡** (`Ctrl+Alt+Space` globally on Windows if available): jot down text; Ctrl+Enter finishes the capture; Esc retains the draft. **現在處理** turns the same capture into work and leaves a return point.
-- **試另一條路** creates independent text with a source revision; **帶回結論** appends chosen results without replacing the original.
-- **回去接著做** restores the saved item and cursor/scroll. Ordinary search navigation does not create interruption frames.
-- `- [ ] task` creates a task. The task dialog supports independent due date and reminder time, completion, ten-minute snooze, and return to source. Times are shown in the operating system's local timezone. The app checks reminders every 15 seconds and summarizes overdue reminders on startup. Notifications are best effort; nothing runs when the app is fully exited or the computer is off.
-- Markdown edit/preview, search, project field, editable Markdown handoff, version recovery, recycle bin, light/dark theme.
-- **備份與資料**: consistent database ZIP, Markdown + metadata export, restore to a new DB. To open a restored DB, fully exit and launch `Threadback.exe --data "D:\path\restored.db"`. Automatic daily backups (when app is running, enabled by default) keep seven daily snapshots in the database directory. Backups are not encrypted.
-- Close hides to system tray if available; tray menu has 完全退出. Data defaults to `data/threadback.db` adjacent to the executable, never a cloud service. Move the entire folder only after completely exiting. The portable release may be unsigned and subject to your company's execution policy.
+### Option 3 — CI builds
+
+Development snapshots are available from successful [Windows portable build](https://github.com/ytingchou/threadback/actions/workflows/windows.yml) runs as the **Threadback-portable-win-x64** artifact. Extract the downloaded artifact and its inner ZIP.
+
+## Getting started
+
+1. **Write:** Open Threadback and start typing. A title and project are optional.
+2. **Capture:** Press Ctrl+Alt+Space (if available) to open a quick-capture window. Write or paste an idea.
+3. **Handle an interruption:** Select **現在處理** to work on the captured idea while leaving a return point.
+4. **Resume:** Select **回去接著做** to return to the previous work.
+5. **Explore:** Use **試另一條路** to create a branch, then **帶回結論** to bring selected findings back.
+6. **Create a task:** Write a Markdown checkbox or use **設為待辦**, then open the task dialog to set dates and reminders.
+
+~~~markdown
+# API investigation
+
+- Compare the execution plans.
+- [ ] Collect the query trace
+- [ ] Verify the proposed fix
+~~~
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl + Alt + Space | Global quick capture (Windows, if available) |
+| Ctrl + N | Quick capture |
+| Ctrl + K | Focus search |
+| Ctrl + Alt + Left | Return to the previous interruption point |
+| Ctrl + Shift + B | Create a thought branch |
+| Ctrl + Shift + T | Convert current line into a task |
+| Ctrl + S | Save immediately |
+| Ctrl + Enter | Finish a quick capture |
+| Esc | Close quick capture while retaining its draft |
+
+## Data and privacy
+
+Threadback stores its data locally in **data/threadback.db**, next to the executable. SQLite WAL with FULL synchronization protects successfully committed changes. Text is saved automatically after a short interval; input not yet committed may be lost if the process is forcibly terminated.
+
+- Closing the window hides it to the system tray when available. Use **完全退出** to exit completely.
+- Reminders are checked while the app is running. Overdue reminders are checked on the next launch; notifications are best effort.
+- Automatic daily backups are enabled by default and retain seven daily snapshots in the database directory.
+- Use **備份與資料** to export a complete database backup, export Markdown and metadata, or restore to a new database.
+- Backups are not encrypted. Move or copy the entire portable directory only after exiting the application.
+
+To open a restored database:
+
+~~~powershell
+.\Threadback.exe --data "D:\path\restored.db"
+~~~
 
 ## Development
 
-Python 3.12 + PySide6 Essentials (Qt Widgets), SQLite, PyInstaller. This runnable preview uses Python rather than the original C++ proposal to validate the interaction loop; memory and latency are not yet measured on Windows. No web engine or AI service is embedded.
+### Tech stack
 
-```sh
-python -m pip install -r requirements.txt
-python main.py
-python -m unittest discover -s tests -v
-```
+- Python 3.12
+- PySide6 / Qt Widgets
+- SQLite
+- PyInstaller (portable packaging)
 
-## Scope and known gaps
+The desktop UI uses Qt Widgets without an embedded web engine.
 
-This is the first working preview, not full v0.2 acceptance. The current version supports text only; managed image/attachment storage, background version compaction, startup shortcut, FTS indexing, richer task anchors/timezone handling, task reminder persistence after edits to task wording, multi-select context packs, detailed navigation history, single-instance wake-up, accessibility and DPI audit, power-cut tests, signed builds and memory benchmarks are planned. The UI is native Qt and follows the initial design direction, but further interaction refinement is needed. No external VS Code state is restored. No internal company data is bundled.
+### Run from source
+
+~~~powershell
+git clone https://github.com/ytingchou/threadback.git
+cd threadback
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe main.py
+~~~
+
+### Run tests
+
+~~~powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+~~~
+
+### Project structure
+
+~~~text
+threadback/
+├── main.py                     # Desktop entry point
+├── threadback/
+│   ├── __init__.py             # Application version
+│   ├── store.py                # SQLite storage, history, tasks and backups
+│   └── ui.py                   # Qt desktop interface
+├── tests/                      # Storage and UI tests
+├── requirements.txt
+└── .github/
+    ├── release-version          # Requested release version
+    └── workflows/
+        ├── windows.yml         # Build, test and package
+        └── release.yml         # Publish binary tag and GitHub Release
+~~~
+
+## Release process
+
+The main branch contains source code. Released tags contain the source plus the portable package and its SHA-256 checksum under **release/**.
+
+To publish a new version, update **threadback/__init__.py** and **.github/release-version** together on main. The release workflow:
+
+1. Runs the automated tests on Windows.
+2. Builds the portable executable and runs a packaged smoke test.
+3. Creates the portable ZIP and checksum.
+4. Commits the binary and creates an immutable version tag.
+5. Verifies the binary through a fresh clone of that tag.
+6. Publishes the same ZIP and checksum as GitHub Release assets.
+
+Existing release tags are never overwritten. A manual retry for a missing release must use the original release source commit.
+
+## Roadmap
+
+Threadback is an early preview. Areas planned for further development include:
+
+- [ ] Managed images and attachments
+- [ ] Improved search indexing and task anchors
+- [ ] Startup shortcut and single-instance activation
+- [ ] Richer context packages and navigation history
+- [ ] Background version compaction and stronger recovery testing
+- [ ] Accessibility, DPI, memory and latency benchmarks
+- [ ] Signed Windows builds
+
+The current release supports text-based workflows. Real-world memory consumption and long-running performance have not yet been benchmarked. External application state, such as VS Code sessions, is not restored. The unsigned executable may be subject to your organization's execution policy.
+
+## Feedback
+
+Use [GitHub Issues](https://github.com/ytingchou/threadback/issues) to report bugs or suggest improvements. Please include the application version, Windows version, and steps to reproduce. Do not attach private workspace databases or confidential notes.
 
 ## License
 
-Source is provided for the repository owner's use and review; no open-source license has been granted yet. Qt/PySide distribution retains its applicable third-party license terms. Review dependency redistribution requirements before broader distribution.
+Source is provided for the repository owner's use and review. No open-source license has been granted yet. Third-party dependencies retain their applicable license terms; review redistribution requirements before broader distribution.
