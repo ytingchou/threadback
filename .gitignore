@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.venv/
+data/
+backups/
+build/
+dist/
+*.spec
+*.db
+*.db-wal
+*.db-shm
+*.db.lock

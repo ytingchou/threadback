@@ -1,0 +1,50 @@
+name: Windows portable build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  portable:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install build dependencies
+        run: python -m pip install -r requirements.txt pyinstaller==6.12.0
+      - name: Run storage and UI tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python -m unittest discover -s tests -v
+      - name: Package portable program
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name Threadback main.py
+      - name: Smoke test packaged executable
+        shell: pwsh
+        run: |
+          $db = Join-Path $env:RUNNER_TEMP "threadback-smoke.db"
+          $p = Start-Process -FilePath dist/Threadback/Threadback.exe -ArgumentList @("--smoke-test", "--data", $db) -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or !(Test-Path $db)) { throw "Packaged smoke test failed" }
+      - name: Prepare ZIP
+        shell: pwsh
+        run: |
+          Copy-Item README.md dist/Threadback/README.md
+          New-Item -ItemType Directory -Force dist/Threadback/data | Out-Null
+          Compress-Archive -Path dist/Threadback -DestinationPath Threadback-portable-win-x64.zip
+          (Get-FileHash Threadback-portable-win-x64.zip -Algorithm SHA256).Hash | Out-File Threadback-portable-win-x64.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadback-portable-win-x64
+          path: |
+            Threadback-portable-win-x64.zip
+            Threadback-portable-win-x64.sha256
+      - name: Publish tagged release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create ${{ github.ref_name }} Threadback-portable-win-x64.zip Threadback-portable-win-x64.sha256 --generate-notes
+    permissions:
+      contents: write
