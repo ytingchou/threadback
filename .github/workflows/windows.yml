@@ -21,7 +21,7 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest discover -s tests -v
       - name: Package portable program
-        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name Threadback main.py
+        run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name Threadback --add-data "docs/screenshots:docs/screenshots" main.py
       - name: Smoke test packaged executable
         shell: pwsh
         run: |

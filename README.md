@@ -13,7 +13,7 @@ A local-first, portable workspace for notes, tasks, and interrupted work on Wind
 ![Platform](https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4)
 ![Portable](https://img.shields.io/badge/portable-no%20installation-315e48)
 
-[Download](#download) · [Features](#features) · [Getting started](#getting-started) · [Keyboard shortcuts](#keyboard-shortcuts) · [Development](#development)
+[Download](#download) · [Screenshots](#screenshots) · [Features](#features) · [Getting started](#getting-started) · [Keyboard shortcuts](#keyboard-shortcuts) · [Development](#development)
 
 </div>
 
@@ -25,10 +25,36 @@ Threadback is a desktop workspace for people who frequently switch between proje
 
 It keeps your writing, next steps, and return points together so you can capture a new thought without losing your place. Everything stays on your device; no account, cloud service, or AI subscription is required.
 
+## Screenshots
+
+Screenshots of the running Qt application with a fictional local workspace (desktop rendering; Windows title bars and fonts may differ).
+
+![Threadback workspace](docs/screenshots/workspace.png)
+
+### First-run walkthrough
+
+![Six-step first-run walkthrough](docs/screenshots/onboarding.png)
+
+<details>
+<summary>View more screenshots — quick capture, interruption recovery, tasks, VS Code import and backup</summary>
+
+| Quick capture | Resume interrupted work |
+| --- | --- |
+| ![Quick capture](docs/screenshots/capture.png) | ![Return point](docs/screenshots/return.png) |
+
+| Tasks & reminders | VS Code unsaved tabs |
+| --- | --- |
+| ![Tasks and reminders](docs/screenshots/tasks.png) | ![Import unsaved VS Code tabs](docs/screenshots/vscode-import.png) |
+
+![Backup and export](docs/screenshots/backup.png)
+
+</details>
+
 ## Features
 
 | Feature | Description |
 | --- | --- |
+| Guided onboarding | Six short steps with actual interface screenshots; skip or reopen the guide anytime. |
 | Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
 | Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
 | Branching thoughts | Explore a separate approach and bring selected conclusions back to the original work. |
@@ -56,11 +82,11 @@ The executable must remain alongside its bundled dependencies.
 
 For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
 
-Example for v0.1.1:
+Example for v0.1.2:
 
 ~~~powershell
-git clone --depth 1 --branch v0.1.1 https://github.com/ytingchou/threadback.git threadback-v0.1.1
-cd threadback-v0.1.1
+git clone --depth 1 --branch v0.1.2 https://github.com/ytingchou/threadback.git threadback-v0.1.2
+cd threadback-v0.1.2
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
 ~~~
@@ -76,6 +102,8 @@ Get-FileHash release/Threadback-portable-win-x64.zip -Algorithm SHA256
 Development snapshots are available from successful [Windows portable build](https://github.com/ytingchou/threadback/actions/workflows/windows.yml) runs as the **Threadback-portable-win-x64** artifact. Extract the downloaded artifact and its inner ZIP.
 
 ## Getting started
+
+A new, empty workspace displays a six-step **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button. Existing workspaces continue normally after upgrading. The screenshots use sample data only; the guide does not create any notes.
 
 1. **Write:** Open Threadback and start typing. A title and project are optional.
 2. **Capture:** Press Ctrl+Alt+Space (if available) to open a quick-capture window. Write or paste an idea.
@@ -159,6 +187,10 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ~~~
 
+### Regenerate screenshots
+
+Run `python scripts/capture_screenshots.py` from the repository root. It creates a temporary demo workspace and captures the real Qt widgets; it never opens your normal database. Pillow is optional for PNG compression.
+
 ### Project structure
 
 ~~~text
@@ -168,9 +200,12 @@ threadback/
 │   ├── __init__.py             # Application version
 │   ├── store.py                # SQLite storage, history, tasks and backups
 │   ├── ui.py                   # Qt desktop interface
+│   ├── onboarding.py           # First-run walkthrough
 │   └── vscode_import.py        # Read-only VS Code recovery and export parser
 ├── tests/                      # Storage and UI tests
 ├── vscode-extension/           # Optional live unsaved-tab exporter
+├── docs/screenshots/           # Actual UI captures, bundled for the guide
+├── scripts/capture_screenshots.py # Reproduce captures with a temporary demo workspace
 ├── requirements.txt
 └── .github/
     ├── release-version          # Requested release version

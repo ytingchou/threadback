@@ -26,6 +26,32 @@ class UITests(unittest.TestCase):
             C.QTimer.singleShot(0,act); self.w.import_vscode()
         self.assertEqual(self.s.items()[0]['body'],'latest text')
 
+    def test_onboarding_pages_and_first_run(self):
+        from threadback.onboarding import WelcomeDialog, PAGES
+        from unittest.mock import patch
+        dialog=WelcomeDialog(self.w)
+        self.assertEqual(dialog.index,0); self.assertFalse(dialog.previous.isEnabled())
+        for i in range(len(PAGES)):
+            self.assertFalse(dialog.pixmap.isNull(), PAGES[i][2]); self.assertEqual(dialog.index,i)
+            if i < len(PAGES)-1: dialog.advance()
+        dialog.back(); self.assertEqual(dialog.index,len(PAGES)-2); dialog.advance(); dialog.advance()
+        self.assertEqual(dialog.result(),1)
+        with patch('threadback.ui.WelcomeDialog') as guide:
+            self.w.maybe_show_onboarding(); self.w.maybe_show_onboarding(); self.assertEqual(guide.call_count,1)
+            self.assertTrue(self.s.setting('onboarding_seen')); self.w.show_onboarding(); self.assertEqual(guide.call_count,2)
+        self.assertFalse(self.s.items())
+
+    def test_existing_workspace_does_not_interrupt(self):
+        from unittest.mock import patch
+        from threadback.onboarding import WelcomeDialog
+        self.s.create('existing','work')
+        with patch('threadback.ui.WelcomeDialog') as guide:
+            self.w.maybe_show_onboarding(); guide.assert_not_called()
+
+    def test_task_dialog_can_close(self):
+        self.s.create('- [ ] task','work')
+        dialog=TaskDialog(self.w); dialog.reject(); self.assertEqual(dialog.result(),0)
+
     def test_markdown_preview(self):
         self.w.editor.setPlainText('# Title\n\n**bold**');self.w.toggle_preview();self.assertIn('Title',self.w.preview.toPlainText());self.w.toggle_preview();self.assertEqual(self.w.editor.toPlainText(),'# Title\n\n**bold**')
 

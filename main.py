@@ -2,6 +2,7 @@ import argparse, pathlib, sys, os
 from PySide6 import QtCore as C, QtWidgets as W
 from threadback.store import Store
 from threadback.ui import Main
+from threadback.onboarding import PAGES, screenshot_path
 
 def main():
     parser=argparse.ArgumentParser();parser.add_argument('--data',type=pathlib.Path);parser.add_argument('--smoke-test',action='store_true');args=parser.parse_args()
@@ -15,7 +16,8 @@ def main():
     except Exception as e:W.QMessageBox.critical(None,'資料無法開啟',str(e));return 1
     win=Main(store);win.show()
     if args.smoke_test:
-        win.editor.setPlainText("Portable smoke test / 測試");ok=win.flush();win.allow_exit=True;win.close();store.close();lock.unlock();return 0 if ok else 1
+        win.editor.setPlainText("Portable smoke test / 測試");ok=win.flush() and all(screenshot_path(page[2]).is_file() for page in PAGES);win.allow_exit=True;win.close();store.close();lock.unlock();return 0 if ok else 1
+    C.QTimer.singleShot(0, win.maybe_show_onboarding)
     # RegisterHotKey works without a keyboard hook. Failure leaves the toolbar available.
     hotkey=None
     if sys.platform=='win32':

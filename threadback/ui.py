@@ -1,6 +1,7 @@
 import datetime as dt, os, pathlib, sys, traceback, concurrent.futures
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from .store import Store, now
+from .onboarding import WelcomeDialog
 from .vscode_import import default_roots, scan_backups, read_live_export
 
 STYLE='''QWidget{font-family:"Segoe UI","Microsoft JhengHei UI",sans-serif;font-size:14px;color:#243b30;background:#fff} QMainWindow{background:#f5f7f1} QLabel{background:transparent} QWidget#sidebar{background:#f2f5ef} QLabel#brand{font-size:23px;font-weight:600;color:#315e48} QLabel#heading{font-size:27px;font-weight:600} QLabel#muted{color:#65756a;font-size:12px} QLineEdit,QPlainTextEdit,QTextBrowser,QListWidget,QDateTimeEdit{border:1px solid #d9e2d6;border-radius:8px;padding:8px;selection-background-color:#c5dfc8;background:#fff} QPlainTextEdit{font-size:15px;line-height:1.5} QListWidget{border:none;background:transparent;outline:0} QListWidget::item{padding:11px;border-radius:7px} QListWidget::item:selected{background:#dfeadd;color:#203c2c} QPushButton{border:1px solid #d6dfd2;border-radius:8px;padding:8px 13px;background:#fff} QPushButton:hover{background:#edf3e9} QPushButton#primary{background:#315e48;color:white;border:1px solid #315e48} QPushButton#primary:hover{background:#254a37} QPushButton:disabled{color:#a5afa5} QWidget#returnbar{background:#e9f0e5;border-radius:10px} QLineEdit#next{background:#f0f5ec;border:1px solid #d4e2d0} QLabel#error{color:#a14a26;font-weight:600} QCheckBox{spacing:8px} QToolTip{background:#fff;color:#243b30;border:1px solid #d6dfd2}'''
@@ -70,7 +71,7 @@ class TaskDialog(W.QDialog):
         l=W.QVBoxLayout(self);l.setContentsMargins(20,20,20,20);l.addWidget(label('待辦事項','heading'));l.addWidget(label('完成期限與提醒時間各自獨立。','muted'));s=W.QSplitter();self.list=W.QListWidget();s.addWidget(self.list);p=W.QWidget();f=W.QVBoxLayout(p);self.name=label('選擇一項待辦','heading');f.addWidget(self.name);self.due_on=W.QCheckBox('設定完成期限');self.due=W.QDateTimeEdit(C.QDateTime.currentDateTime().addDays(1));self.rem_on=W.QCheckBox('設定提醒');self.rem=W.QDateTimeEdit(C.QDateTime.currentDateTime().addSecs(3600));
         for x in (self.due,self.rem):x.setCalendarPopup(True);x.setDisplayFormat('yyyy/MM/dd HH:mm')
         for x in (self.due_on,self.due,self.rem_on,self.rem):f.addWidget(x)
-        self.due_on.toggled.connect(self.due.setEnabled);self.rem_on.toggled.connect(self.rem.setEnabled);f.addWidget(label('時間以 Windows 本機時區顯示。','muted'));f.addWidget(button('更新日期與提醒',self.save,True));f.addWidget(button('10 分鐘後提醒',self.snooze));f.addWidget(button('完成 / 重新開啟',self.done));f.addWidget(button('接著做這件事',self.open,True));f.addStretch();s.addWidget(p);s.setSizes([500,350]);l.addWidget(s,1);self.list.currentItemChanged.connect(self.choose);self.refresh()
+        self.due_on.toggled.connect(self.due.setEnabled);self.rem_on.toggled.connect(self.rem.setEnabled);f.addWidget(label('時間以 Windows 本機時區顯示。','muted'));f.addWidget(button('更新日期與提醒',self.save,True));f.addWidget(button('10 分鐘後提醒',self.snooze));f.addWidget(button('完成 / 重新開啟',self.toggle_done));f.addWidget(button('接著做這件事',self.open,True));f.addStretch();s.addWidget(p);s.setSizes([500,350]);l.addWidget(s,1);self.list.currentItemChanged.connect(self.choose);self.refresh()
     def refresh(self):
         self.list.clear()
         for t in self.win.store.tasks():
@@ -88,7 +89,7 @@ class TaskDialog(W.QDialog):
         self.win.store.task_schedule(self.selected['id'],cv(self.due) if self.due_on.isChecked() else None,cv(self.rem) if self.rem_on.isChecked() else None);self.refresh()
     def snooze(self):
         if self.selected:self.win.store.task_schedule(self.selected['id'],self.selected['due'],(dt.datetime.now(dt.timezone.utc)+dt.timedelta(minutes=10)).isoformat());self.refresh()
-    def done(self):
+    def toggle_done(self):
         if self.selected:self.win.store.task_done(self.selected['id']);self.win.reload_current();self.refresh()
     def open(self):
         if not self.selected:return
@@ -98,7 +99,7 @@ class Main(W.QMainWindow):
     def __init__(self,store):
         super().__init__();self.store=store;self.current=None;self.loading=False;self.dirty=False;self.allow_exit=False;self.capture_window=None;self.notified=set();self.setWindowTitle('續線 Threadback');self.setWindowIcon(icon());self.resize(1180,760);self.setMinimumSize(760,560);self.setStyleSheet(STYLE)
         root=W.QWidget();self.setCentralWidget(root);layout=W.QHBoxLayout(root);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
-        side=W.QWidget();side.setObjectName('sidebar');side.setFixedWidth(248);s=W.QVBoxLayout(side);s.setContentsMargins(15,22,15,16);s.addWidget(label('續線  Threadback','brand'));s.addWidget(label('讓每次離開都有回來的地方','muted'));s.addWidget(button('＋ 先放這裡',self.capture,True));s.addWidget(button('待辦事項與提醒',self.tasks));s.addWidget(button('匯入 VS Code 未存檔分頁',self.import_vscode));self.search=W.QLineEdit();self.search.setPlaceholderText('搜尋工作 / 專案 / 文字');s.addWidget(self.search);self.search.textChanged.connect(self.refresh);s.addWidget(label('最近留下的位置','muted'));self.list=W.QListWidget();self.list.itemClicked.connect(self.pick);s.addWidget(self.list,1);s.addWidget(button('備份與資料',self.backups));s.addWidget(button('回收區',self.trash));s.addWidget(button('切換亮色 / 暗色',self.theme));s.addWidget(label('Windows 11 · 本機 Portable','muted'));layout.addWidget(side)
+        side=W.QWidget();side.setObjectName('sidebar');side.setFixedWidth(248);s=W.QVBoxLayout(side);s.setContentsMargins(15,22,15,16);s.addWidget(label('續線  Threadback','brand'));s.addWidget(label('讓每次離開都有回來的地方','muted'));s.addWidget(button('＋ 先放這裡',self.capture,True));s.addWidget(button('待辦事項與提醒',self.tasks));s.addWidget(button('匯入 VS Code 未存檔分頁',self.import_vscode));self.search=W.QLineEdit();self.search.setPlaceholderText('搜尋工作 / 專案 / 文字');s.addWidget(self.search);self.search.textChanged.connect(self.refresh);s.addWidget(label('最近留下的位置','muted'));self.list=W.QListWidget();self.list.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff);self.list.setTextElideMode(C.Qt.ElideRight);self.list.itemClicked.connect(self.pick);s.addWidget(self.list,1);s.addWidget(button('備份與資料',self.backups));s.addWidget(button('回收區',self.trash));s.addWidget(button('切換亮色 / 暗色',self.theme));s.addWidget(button('新手引導',self.show_onboarding));s.addWidget(label('Windows 11 · 本機 Portable','muted'));layout.addWidget(side)
         main=W.QWidget();m=W.QVBoxLayout(main);m.setContentsMargins(30,22,30,16);m.setSpacing(12);layout.addWidget(main,1);m.addLayout(row(label('工作空間 / Markdown','muted'),None,button('新工作',self.new),button('試另一條路',self.branch),button('接續包',self.pack),button('版本',self.history)))
         self.head=W.QLineEdit();self.head.setPlaceholderText('標題（可留空）');self.head.setStyleSheet('font-size:24px;font-weight:600;border:none;padding:6px');m.addWidget(self.head);self.project=W.QLineEdit();self.project.setPlaceholderText('專案（選填）');m.addWidget(self.project);m.addWidget(label('回來後，從這裡繼續','muted'));self.next=W.QLineEdit();self.next.setObjectName('next');self.next.setPlaceholderText('下一步（選填，隨時可修改）');m.addWidget(self.next)
         self.editor=W.QPlainTextEdit();self.editor.setPlaceholderText('直接開始寫，支援 Markdown…');self.editor.setTabStopDistance(32);self.preview=W.QTextBrowser();self.preview.setOpenLinks(False);self.preview.setOpenExternalLinks(False);self.stack=W.QStackedWidget();self.stack.addWidget(self.editor);self.stack.addWidget(self.preview);m.addLayout(row(button('編輯 / 閱讀',self.toggle_preview),button('設為待辦',self.make_task),button('帶回結論',self.conclusion),None,button('複製全文',lambda:W.QApplication.clipboard().setText(self.editor.toPlainText()))));m.addWidget(self.stack,1)
@@ -113,6 +114,19 @@ class Main(W.QMainWindow):
         for key,fn in [('Ctrl+N',self.capture),('Ctrl+K',self.search.setFocus),('Ctrl+Alt+Left',self.go_back),('Ctrl+Shift+B',self.branch),('Ctrl+Shift+T',self.make_task),('Ctrl+S',self.flush)]:G.QShortcut(G.QKeySequence(key),self,activated=fn)
         old=store.setting('active');old=old if old and store.get(old) and store.get(old)['status']!='deleted' else None
         self.load(old);self.refresh();self.apply_theme();C.QTimer.singleShot(500,self.check_reminders)
+    def show_onboarding(self):
+        if not self.flush(): return
+        dialog = WelcomeDialog(self)
+        dialog.exec()
+        try: self.store.set('onboarding_seen', True)
+        except Exception as e: self.status.setText('無法保存引導設定：'+str(e))
+        self.editor.setFocus()
+
+    def maybe_show_onboarding(self):
+        # Existing workspaces are never interrupted by a first-run modal.
+        if not self.store.setting('onboarding_seen', False) and not self.store.items() and not self.dirty:
+            self.show_onboarding()
+
     def apply_theme(self):
         dark=self.store.setting('dark',False)
         style=STYLE
