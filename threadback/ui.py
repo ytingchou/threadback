@@ -1,6 +1,7 @@
 import datetime as dt, os, pathlib, sys, traceback, concurrent.futures
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
 from .store import Store, now
+from .vscode_import import default_roots, scan_backups, read_live_export
 
 STYLE='''QWidget{font-family:"Segoe UI","Microsoft JhengHei UI",sans-serif;font-size:14px;color:#243b30;background:#fff} QMainWindow{background:#f5f7f1} QLabel{background:transparent} QWidget#sidebar{background:#f2f5ef} QLabel#brand{font-size:23px;font-weight:600;color:#315e48} QLabel#heading{font-size:27px;font-weight:600} QLabel#muted{color:#65756a;font-size:12px} QLineEdit,QPlainTextEdit,QTextBrowser,QListWidget,QDateTimeEdit{border:1px solid #d9e2d6;border-radius:8px;padding:8px;selection-background-color:#c5dfc8;background:#fff} QPlainTextEdit{font-size:15px;line-height:1.5} QListWidget{border:none;background:transparent;outline:0} QListWidget::item{padding:11px;border-radius:7px} QListWidget::item:selected{background:#dfeadd;color:#203c2c} QPushButton{border:1px solid #d6dfd2;border-radius:8px;padding:8px 13px;background:#fff} QPushButton:hover{background:#edf3e9} QPushButton#primary{background:#315e48;color:white;border:1px solid #315e48} QPushButton#primary:hover{background:#254a37} QPushButton:disabled{color:#a5afa5} QWidget#returnbar{background:#e9f0e5;border-radius:10px} QLineEdit#next{background:#f0f5ec;border:1px solid #d4e2d0} QLabel#error{color:#a14a26;font-weight:600} QCheckBox{spacing:8px} QToolTip{background:#fff;color:#243b30;border:1px solid #d6dfd2}'''
 
@@ -97,7 +98,7 @@ class Main(W.QMainWindow):
     def __init__(self,store):
         super().__init__();self.store=store;self.current=None;self.loading=False;self.dirty=False;self.allow_exit=False;self.capture_window=None;self.notified=set();self.setWindowTitle('續線 Threadback');self.setWindowIcon(icon());self.resize(1180,760);self.setMinimumSize(760,560);self.setStyleSheet(STYLE)
         root=W.QWidget();self.setCentralWidget(root);layout=W.QHBoxLayout(root);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
-        side=W.QWidget();side.setObjectName('sidebar');side.setFixedWidth(248);s=W.QVBoxLayout(side);s.setContentsMargins(15,22,15,16);s.addWidget(label('續線  Threadback','brand'));s.addWidget(label('讓每次離開都有回來的地方','muted'));s.addWidget(button('＋ 先放這裡',self.capture,True));s.addWidget(button('待辦事項與提醒',self.tasks));self.search=W.QLineEdit();self.search.setPlaceholderText('搜尋工作 / 專案 / 文字');s.addWidget(self.search);self.search.textChanged.connect(self.refresh);s.addWidget(label('最近留下的位置','muted'));self.list=W.QListWidget();self.list.itemClicked.connect(self.pick);s.addWidget(self.list,1);s.addWidget(button('備份與資料',self.backups));s.addWidget(button('回收區',self.trash));s.addWidget(button('切換亮色 / 暗色',self.theme));s.addWidget(label('Windows 11 · 本機 Portable','muted'));layout.addWidget(side)
+        side=W.QWidget();side.setObjectName('sidebar');side.setFixedWidth(248);s=W.QVBoxLayout(side);s.setContentsMargins(15,22,15,16);s.addWidget(label('續線  Threadback','brand'));s.addWidget(label('讓每次離開都有回來的地方','muted'));s.addWidget(button('＋ 先放這裡',self.capture,True));s.addWidget(button('待辦事項與提醒',self.tasks));s.addWidget(button('匯入 VS Code 未存檔分頁',self.import_vscode));self.search=W.QLineEdit();self.search.setPlaceholderText('搜尋工作 / 專案 / 文字');s.addWidget(self.search);self.search.textChanged.connect(self.refresh);s.addWidget(label('最近留下的位置','muted'));self.list=W.QListWidget();self.list.itemClicked.connect(self.pick);s.addWidget(self.list,1);s.addWidget(button('備份與資料',self.backups));s.addWidget(button('回收區',self.trash));s.addWidget(button('切換亮色 / 暗色',self.theme));s.addWidget(label('Windows 11 · 本機 Portable','muted'));layout.addWidget(side)
         main=W.QWidget();m=W.QVBoxLayout(main);m.setContentsMargins(30,22,30,16);m.setSpacing(12);layout.addWidget(main,1);m.addLayout(row(label('工作空間 / Markdown','muted'),None,button('新工作',self.new),button('試另一條路',self.branch),button('接續包',self.pack),button('版本',self.history)))
         self.head=W.QLineEdit();self.head.setPlaceholderText('標題（可留空）');self.head.setStyleSheet('font-size:24px;font-weight:600;border:none;padding:6px');m.addWidget(self.head);self.project=W.QLineEdit();self.project.setPlaceholderText('專案（選填）');m.addWidget(self.project);m.addWidget(label('回來後，從這裡繼續','muted'));self.next=W.QLineEdit();self.next.setObjectName('next');self.next.setPlaceholderText('下一步（選填，隨時可修改）');m.addWidget(self.next)
         self.editor=W.QPlainTextEdit();self.editor.setPlaceholderText('直接開始寫，支援 Markdown…');self.editor.setTabStopDistance(32);self.preview=W.QTextBrowser();self.preview.setOpenLinks(False);self.preview.setOpenExternalLinks(False);self.stack=W.QStackedWidget();self.stack.addWidget(self.editor);self.stack.addWidget(self.preview);m.addLayout(row(button('編輯 / 閱讀',self.toggle_preview),button('設為待辦',self.make_task),button('帶回結論',self.conclusion),None,button('複製全文',lambda:W.QApplication.clipboard().setText(self.editor.toPlainText()))));m.addWidget(self.stack,1)
@@ -221,6 +222,64 @@ class Main(W.QMainWindow):
             finally:s.close()
             for old in sorted(folder.glob('daily-????-??-??.zip'),reverse=True)[7:]:old.unlink()
         self.backup_future=self.backup_pool.submit(run)
+    def import_vscode(self):
+        if not self.flush():
+            return
+        dialog = W.QDialog(self)
+        dialog.setWindowTitle('匯入 VS Code 未存檔分頁')
+        dialog.resize(900, 620)
+        layout = W.QVBoxLayout(dialog)
+        layout.addWidget(label('把未存檔的思緒帶進續線', 'heading'))
+        layout.addWidget(label('備份模式：掃描 VS Code / Insiders / OSS 的本機 Hot Exit 備份，可能包含舊工作區或尚未同步的內容。即時模式：用隨附擴充功能匯出目前視窗所有未存檔文字分頁。原始 VS Code 資料不會被修改。', 'muted'))
+        state = {'drafts': [], 'issues': []}
+        split = W.QSplitter()
+        listing = W.QListWidget()
+        preview = W.QPlainTextEdit(); preview.setReadOnly(True)
+        split.addWidget(listing); split.addWidget(preview); split.setSizes([340, 560]); layout.addWidget(split, 1)
+        status = label('', 'muted'); layout.addWidget(status)
+        details = W.QPlainTextEdit(); details.setReadOnly(True); details.setMaximumHeight(100); details.hide(); layout.addWidget(details)
+        def populate(result):
+            drafts, issues = result; state.update(drafts=drafts, issues=issues)
+            listing.clear(); preview.clear()
+            for draft in drafts:
+                duplicate = self.store.setting('vscode-import:' + draft.fingerprint) is not None
+                item = W.QListWidgetItem(draft.title + (' · 已匯入' if duplicate else '') + '\n' + draft.uri)
+                item.setToolTip(draft.origin); item.setFlags(item.flags() | C.Qt.ItemIsUserCheckable)
+                item.setCheckState(C.Qt.Unchecked if duplicate else C.Qt.Checked); listing.addItem(item)
+            if listing.count(): listing.setCurrentRow(0)
+            status.setText(f'找到 {len(drafts)} 筆文字快照；{len(issues)} 筆略過或無法讀取。請預覽並選取。')
+            details.setPlainText('\n'.join(issues)); details.setVisible(bool(issues))
+        def scan(roots):
+            W.QApplication.setOverrideCursor(C.Qt.WaitCursor)
+            try: populate(scan_backups(roots))
+            finally: W.QApplication.restoreOverrideCursor()
+        def choose_folder():
+            folder = W.QFileDialog.getExistingDirectory(dialog, '選擇 VS Code Backups / user-data / Portable 資料夾')
+            if folder: scan([folder])
+        def open_export():
+            path, _ = W.QFileDialog.getOpenFileName(dialog, '選擇 VS Code 即時匯出', '', 'Threadback JSON (*.json)')
+            if path:
+                try: populate(read_live_export(path))
+                except (OSError, ValueError, UnicodeError) as e: W.QMessageBox.warning(dialog, '無法讀取匯出', str(e))
+        def select_all(checked):
+            for i in range(listing.count()): listing.item(i).setCheckState(C.Qt.Checked if checked else C.Qt.Unchecked)
+        def selected(i):
+            preview.setPlainText(state['drafts'][i].body if 0 <= i < len(state['drafts']) else '')
+        def import_selected():
+            chosen = [d for i, d in enumerate(state['drafts']) if listing.item(i).checkState() == C.Qt.Checked]
+            if not chosen:
+                status.setText('請勾選要匯入的分頁。'); return
+            try:
+                ids, skipped = self.store.import_vscode(chosen)
+                self.refresh()
+                W.QMessageBox.information(dialog, '匯入完成', f'已新增 {len(ids)} 筆，略過 {skipped} 筆重複快照。可在左側搜尋 VS Code 匯入。')
+                dialog.accept()
+            except Exception as e: W.QMessageBox.warning(dialog, '匯入失敗', str(e))
+        listing.currentRowChanged.connect(selected)
+        layout.insertLayout(2, row(button('重新掃描預設備份', lambda: scan(default_roots())), button('選擇備份資料夾', choose_folder), button('開啟即時匯出 JSON', open_export)))
+        layout.addLayout(row(button('全選', lambda: select_all(True)), button('清除選取', lambda: select_all(False)), None, button('取消', dialog.reject), button('匯入所選分頁', import_selected, True)))
+        scan(default_roots()); dialog.exec()
+
     def backups(self):
         if not self.flush():return
         d=W.QDialog(self);d.setWindowTitle('備份與資料');d.resize(500,300);l=W.QVBoxLayout(d);l.addWidget(label('你的資料，隨時帶得走。','heading'));l.addWidget(label(str(self.store.path),'muted'))

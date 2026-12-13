@@ -28,6 +28,17 @@ jobs:
           $db = Join-Path $env:RUNNER_TEMP "threadback-smoke.db"
           $p = Start-Process -FilePath dist/Threadback/Threadback.exe -ArgumentList @("--smoke-test", "--data", $db) -Wait -PassThru
           if ($p.ExitCode -ne 0 -or !(Test-Path $db)) { throw "Packaged smoke test failed" }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test and package optional VS Code extension
+        working-directory: vscode-extension
+        shell: pwsh
+        run: |
+          node --test extension.test.js
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx --yes @vscode/vsce@3.6.2 package --no-dependencies --skip-license --out "$env:GITHUB_WORKSPACE/dist/Threadback/threadback-vscode-drafts.vsix"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Prepare ZIP
         shell: pwsh
         run: |

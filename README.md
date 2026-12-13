@@ -32,6 +32,7 @@ It keeps your writing, next steps, and return points together so you can capture
 | Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
 | Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
 | Branching thoughts | Explore a separate approach and bring selected conclusions back to the original work. |
+| VS Code import | Recover unsaved text backups across workspaces or import a live export; preview and select individual tabs. |
 | Markdown workspace | Write, preview, search, and organize notes by project. |
 | Tasks and reminders | Set independent due dates and reminder times, complete tasks, snooze reminders, or reopen the source note. |
 | Context handoff | Create an editable Markdown context package for another conversation or AI tool. |
@@ -55,11 +56,11 @@ The executable must remain alongside its bundled dependencies.
 
 For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
 
-Example for v0.1.0:
+Example for v0.1.1:
 
 ~~~powershell
-git clone --depth 1 --branch v0.1.0 https://github.com/ytingchou/threadback.git threadback-v0.1.0
-cd threadback-v0.1.0
+git clone --depth 1 --branch v0.1.1 https://github.com/ytingchou/threadback.git threadback-v0.1.1
+cd threadback-v0.1.1
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
 ~~~
@@ -90,6 +91,16 @@ Development snapshots are available from successful [Windows portable build](htt
 - [ ] Collect the query trace
 - [ ] Verify the proposed fix
 ~~~
+
+## Import unsaved VS Code tabs
+
+Open **匯入 VS Code 未存檔分頁** in the sidebar.
+
+- **Backup mode (no extension):** Threadback scans the standard VS Code, Insiders, and Code OSS Hot Exit backup folders on Windows. For portable or custom installations, select the Backups folder, user-data folder, or portable VS Code root. Backups can contain old workspaces or omit the latest in-memory changes, so preview before importing.
+- **Live mode (optional extension):** Install the included `threadback-vscode-drafts.vsix` from the extracted Threadback folder using VS Code's **Extensions: Install from VSIX...** command. Run **Threadback: Export Unsaved Tabs** in the Command Palette and save the JSON locally. In Threadback, select **開啟即時匯出 JSON**. This exports dirty and untitled text tabs across all tab groups in the current VS Code window; repeat in other windows. Notebooks and custom editors are not supported.
+- Preview, select and import. Notes appear under **VS Code 匯入**. Identical snapshots from the same source are skipped, changed snapshots create new notes, and no existing notes or VS Code files are overwritten. Backup and live-export identities are separate, so switching between modes may produce duplicate notes.
+- The importer holds up to 16 MiB per backup/text tab and 100 MiB per scan/export. Unreadable, unsupported or changing files are reported rather than silently truncated. Live export JSON is plaintext: keep it private.
+- No VS Code data is uploaded. Installing the extension is optional and subject to your organization's extension policy.
 
 ## Keyboard shortcuts
 
@@ -156,8 +167,10 @@ threadback/
 ├── threadback/
 │   ├── __init__.py             # Application version
 │   ├── store.py                # SQLite storage, history, tasks and backups
-│   └── ui.py                   # Qt desktop interface
+│   ├── ui.py                   # Qt desktop interface
+│   └── vscode_import.py        # Read-only VS Code recovery and export parser
 ├── tests/                      # Storage and UI tests
+├── vscode-extension/           # Optional live unsaved-tab exporter
 ├── requirements.txt
 └── .github/
     ├── release-version          # Requested release version

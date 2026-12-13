@@ -1,0 +1,14 @@
+{
+  "name": "threadback-vscode-drafts",
+  "displayName": "Threadback: Unsaved Tabs Export",
+  "description": "Export unsaved text tabs locally for Threadback.",
+  "version": "0.1.0",
+  "publisher": "ytingchou",
+  "repository": {"type": "git", "url": "https://github.com/ytingchou/threadback.git"},
+  "engines": {"vscode": "^1.75.0"},
+  "categories": ["Other"],
+  "extensionKind": ["ui"],
+  "main": "./extension.js",
+  "activationEvents": ["onCommand:threadback.exportUnsavedTabs"],
+  "contributes": {"commands": [{"command": "threadback.exportUnsavedTabs", "title": "Threadback: Export Unsaved Tabs"}]}
+}

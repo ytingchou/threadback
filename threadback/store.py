@@ -49,6 +49,21 @@ class Store:
     def create(self,body='',kind='capture',title='',project=''):
         with self.tx():
             id=self._new(body,kind,title,project); self._sync_tasks(id,body); return id
+    def import_vscode(self, drafts):
+        """Create independent notes atomically; never overwrite existing work."""
+        ids, skipped = [], 0
+        with self.tx():
+            for draft in drafts:
+                key = 'vscode-import:' + draft.fingerprint
+                if self.setting(key) is not None:
+                    skipped += 1
+                    continue
+                id = self._new(draft.body, 'capture', draft.title, 'VS Code 匯入')
+                self._sync_tasks(id, draft.body)
+                self._set(key, {'item': id, 'uri': draft.uri, 'source': draft.origin, 'imported_at': now()})
+                ids.append(id)
+        return ids, skipped
+
     def save(self,id,body,title,next_step,project,cursor,scroll):
         with self.tx():
             old=self.get(id)
