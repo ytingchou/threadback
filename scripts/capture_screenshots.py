@@ -34,7 +34,10 @@ with tempfile.TemporaryDirectory() as tmp:
     store.save(base, item['body'], item['title'], '比較兩份 execution plan，確認差異。', item['project'], 0, 0)
     store.create('整理會議結論及待辦。', 'work', '本週會議記錄', 'Project Atlas')
     store.create('試試不同的 API 回傳格式。', 'capture', '下次想試的方向', 'Project Orbit')
-    main.load(base); capture(main, 'workspace.png')
+    main.refresh_workspaces(); main.load(base); capture(main, 'workspace.png')
+    main.workspace.setCurrentIndex(main.workspace.findData('Project Atlas')); capture(main,'project-workspace.png')
+    store.pin(base); main.load(base); capture(main,'pinned.png')
+    main.workspace.setCurrentIndex(0); main.load(base)
     draft = Capture(main); draft.editor.setPlainText('突然想到：\n\n下次測試要加入不同的資料量。\n- [ ] 補上壓力測試情境'); capture(draft,'capture.png')
     draft.expand(); main.head.setText('臨時插單：壓力測試'); main.next.setText('先準備三種測試資料量。'); main.flush(); capture(main,'return.png')
     task = store.tasks()[0];store.task_schedule(task['id'],'2027-01-05T09:00:00+00:00','2027-01-05T08:00:00+00:00')
@@ -53,9 +56,26 @@ with tempfile.TemporaryDirectory() as tmp:
         dialog=app.activeModalWidget();capture(dialog,filename);dialog.reject()
     C.QTimer.singleShot(0,lambda:grab_dialog('resume.png')); main.resume_center()
     C.QTimer.singleShot(0,lambda:grab_dialog('parking.png')); main.parking_dialog()
+    def grab_park_settings():
+        dialog=app.activeModalWidget()
+        dialog.findChildren(W.QComboBox)[0].setCurrentIndex(1)
+        capture(dialog,'park-settings.png');dialog.reject()
+    C.QTimer.singleShot(0,grab_park_settings); main.park_current()
     C.QTimer.singleShot(0,lambda:grab_dialog('stack.png')); main.stack_dialog()
     branch=store.branch(base,'## 實驗方向\n\n比較不同 cache 策略。');main.load(branch);main.head.setText('測試快取策略');main.flush()
-    C.QTimer.singleShot(0,lambda:grab_dialog('timeline.png')); main.branch_timeline()
+    main.editor.appendPlainText('\n- 測試兩種快取有效期。'); main.flush()
+    def grab_timeline():
+        dialog=app.activeModalWidget()
+        next(b for b in dialog.findChildren(W.QPushButton) if b.text()=='與分支時來源比較').click()
+        capture(dialog,'timeline.png');dialog.reject()
+    C.QTimer.singleShot(0,grab_timeline); main.branch_timeline()
+    with patch.object(W.QInputDialog,'getText',return_value=('cache',True)):
+        C.QTimer.singleShot(0,lambda:grab_dialog('history-search.png'));main.history_search()
+    C.QTimer.singleShot(0,lambda:grab_dialog('command-palette.png'));main.command_palette()
+    # The actual settings dialog, with a stand-in controller so the demo never registers a system hotkey.
+    main.hotkey_controller=object()
+    C.QTimer.singleShot(0,lambda:grab_dialog('hotkey.png'));main.hotkey_settings()
+    main.hotkey_controller=None
     guide = WelcomeDialog(main); capture(guide,'onboarding.png'); guide.close()
     main.allow_exit=True; main.close(); store.close()
 # Optimize PNGs for README and bundled tutorial without changing their dimensions.

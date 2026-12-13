@@ -41,6 +41,19 @@ class UITests(unittest.TestCase):
             self.assertTrue(self.s.setting('onboarding_seen')); self.w.show_onboarding(); self.assertEqual(guide.call_count,2)
         self.assertFalse(self.s.items())
 
+    def test_onboarding_topic_navigation_and_p0_coverage(self):
+        from threadback.onboarding import WelcomeDialog,PAGES
+        required={'resume.png','stack.png','park-settings.png','parking.png','project-workspace.png','pinned.png','timeline.png','history-search.png','command-palette.png','hotkey.png','tasks.png','vscode-import.png','backup.png'}
+        self.assertTrue(required <= {page[2] for page in PAGES})
+        dialog=WelcomeDialog(self.w)
+        dialog.topic.setCurrentIndex(10)
+        self.assertEqual(dialog.index,10)
+        self.assertEqual(dialog.heading.text(),PAGES[10][0])
+        dialog.back(); self.assertEqual(dialog.topic.currentIndex(),9)
+        dialog.topic.setCurrentIndex(len(PAGES)-1)
+        self.assertEqual(dialog.next.text(),'開始使用')
+        dialog.skip.click();self.assertEqual(dialog.result(),0)
+
     def test_existing_workspace_does_not_interrupt(self):
         from unittest.mock import patch
         from threadback.onboarding import WelcomeDialog

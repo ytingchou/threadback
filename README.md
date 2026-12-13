@@ -33,7 +33,7 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 ### First-run walkthrough
 
-![Eight-step first-run walkthrough](docs/screenshots/onboarding.png)
+![16-topic interactive walkthrough](docs/screenshots/onboarding.png)
 
 <details>
 <summary>View more screenshots — quick capture, interruption recovery, tasks, VS Code import and backup</summary>
@@ -54,6 +54,18 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 | --- | --- |
 | ![Thought parking](docs/screenshots/parking.png) | ![Branch timeline](docs/screenshots/timeline.png) |
 
+| Project workspace | Pinned work |
+| --- | --- |
+| ![Project workspace](docs/screenshots/project-workspace.png) | ![Pinned work](docs/screenshots/pinned.png) |
+
+| Parking conditions | History search |
+| --- | --- |
+| ![Parking conditions](docs/screenshots/park-settings.png) | ![History search](docs/screenshots/history-search.png) |
+
+| Command palette | Global hotkey settings |
+| --- | --- |
+| ![Command palette](docs/screenshots/command-palette.png) | ![Global hotkey settings](docs/screenshots/hotkey.png) |
+
 ![Backup and export](docs/screenshots/backup.png)
 
 </details>
@@ -62,7 +74,7 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 | Feature | Description |
 | --- | --- |
-| Guided onboarding | Eight short steps with actual interface screenshots; skip or reopen the guide anytime. |
+| Guided onboarding | 16 illustrated topics covering the full P0 feature set; jump directly to any topic, skip, or reopen anytime. |
 | Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
 | Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
 | Context stack | Jump to any saved return point without consuming the others. |
@@ -96,11 +108,11 @@ The executable must remain alongside its bundled dependencies.
 
 For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
 
-Example for v0.2.0:
+Example for v0.2.1:
 
 ~~~powershell
-git clone --depth 1 --branch v0.2.0 https://github.com/ytingchou/threadback.git threadback-v0.2.0
-cd threadback-v0.2.0
+git clone --depth 1 --branch v0.2.1 https://github.com/ytingchou/threadback.git threadback-v0.2.1
+cd threadback-v0.2.1
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
 ~~~
@@ -117,7 +129,7 @@ Development snapshots are available from successful [Windows portable build](htt
 
 ## Getting started
 
-A new, empty workspace displays a eight-step **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button. Existing workspaces are migrated automatically to schema 2; the resume center opens on launch by default (can be disabled). The screenshots use sample data only; the guide does not create any notes.
+A new, empty workspace displays the 16-topic **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button or Ctrl+Shift+P → 新手引導. Use the topic dropdown to jump directly to any feature, especially after an upgrade. Existing users are not forced through onboarding again. Existing workspaces are migrated automatically to schema 2; the resume center opens on launch by default (can be disabled). The screenshots use sample data only; the guide does not create any notes.
 
 1. **Write:** Open Threadback and start typing. A title and project are optional.
 2. **Capture:** Press Ctrl+Alt+Space (if available) to open a quick-capture window. Write or paste an idea.
@@ -133,6 +145,19 @@ A new, empty workspace displays a eight-step **新手引導** on first launch. S
 - [ ] Collect the query trace
 - [ ] Verify the proposed fix
 ~~~
+
+### Explore the complete walkthrough
+
+The topic selector includes the following lessons; no example notes are inserted into your database.
+
+| Topics | Contents |
+| --- | --- |
+| 1–4 | Resume center, Markdown workspace, quick capture, interruption recovery |
+| 5–7 | Arbitrary return points, all four parking conditions, retrieving parked thoughts |
+| 8–9 | Project workspaces, pinned items, completion/reopen |
+| 10–11 | Branch timeline, version diff/restore, current and historical text search |
+| 12–13 | Command palette, configurable Windows global capture hotkey and single-instance behavior |
+| 14–16 | Due dates/reminders, VS Code import, verified backup/restore |
 
 ## Import unsaved VS Code tabs
 
@@ -236,6 +261,8 @@ threadback/
 ## Release process
 
 The main branch contains source code. Released tags contain the source plus the portable package and its SHA-256 checksum under **release/**.
+
+Before releasing a user-facing feature, update the illustrated onboarding topics in `threadback/onboarding.py`, regenerate its actual UI screenshots with `scripts/capture_screenshots.py`, and update the README. The UI and packaged smoke tests check that every tutorial image is available.
 
 To publish a new version, update **threadback/__init__.py** and **.github/release-version** together on main. The release workflow:
 
