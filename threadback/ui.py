@@ -5,7 +5,7 @@ from .onboarding import WelcomeDialog
 from .context_ui import ContextUI
 from .vscode_import import default_roots, scan_backups, read_live_export
 
-STYLE='''QWidget{font-family:"Segoe UI","Microsoft JhengHei UI",sans-serif;font-size:14px;color:#243b30;background:#fff} QMainWindow{background:#f5f7f1} QLabel{background:transparent} QWidget#sidebar{background:#f2f5ef} QLabel#brand{font-size:23px;font-weight:600;color:#315e48} QLabel#heading{font-size:27px;font-weight:600} QLabel#muted{color:#65756a;font-size:12px} QLineEdit,QPlainTextEdit,QTextBrowser,QListWidget,QDateTimeEdit{border:1px solid #d9e2d6;border-radius:8px;padding:8px;selection-background-color:#c5dfc8;background:#fff} QPlainTextEdit{font-size:15px;line-height:1.5} QListWidget{border:none;background:transparent;outline:0} QListWidget::item{padding:11px;border-radius:7px} QListWidget::item:selected{background:#dfeadd;color:#203c2c} QPushButton{border:1px solid #d6dfd2;border-radius:8px;padding:8px 13px;background:#fff} QPushButton:hover{background:#edf3e9} QPushButton#primary{background:#315e48;color:white;border:1px solid #315e48} QPushButton#primary:hover{background:#254a37} QPushButton:disabled{color:#a5afa5} QWidget#returnbar{background:#e9f0e5;border-radius:10px} QLineEdit#next{background:#f0f5ec;border:1px solid #d4e2d0} QLabel#error{color:#a14a26;font-weight:600} QCheckBox{spacing:8px} QToolTip{background:#fff;color:#243b30;border:1px solid #d6dfd2}'''
+from .design import stylesheet, glyph, WorkDelegate, LIGHT, DARK, style_context_list, MarkdownHighlighter
 
 def label(text, name=''):
     x=W.QLabel(text);x.setObjectName(name);x.setWordWrap(True);return x
@@ -23,12 +23,12 @@ def row(*widgets):
 def title(x):return x['title'] or next((s.strip()[:44] for s in x['body'].splitlines() if s.strip()),'未命名的思緒')
 
 def icon():
-    p=G.QPixmap(64,64);p.fill(C.Qt.transparent);g=G.QPainter(p);g.setRenderHint(G.QPainter.Antialiasing);g.setBrush(G.QColor('#315e48'));g.setPen(C.Qt.NoPen);g.drawRoundedRect(0,0,64,64,15,15);g.setPen(G.QPen(G.QColor('#ffffff'),5,C.Qt.SolidLine,C.Qt.RoundCap));g.drawLine(18,20,46,20);g.drawLine(18,32,37,32);g.drawLine(18,44,46,44);g.end();return G.QIcon(p)
+    p=G.QPixmap(64,64);p.fill(C.Qt.transparent);g=G.QPainter(p);g.setRenderHint(G.QPainter.Antialiasing);g.setBrush(G.QColor('#4159C7'));g.setPen(C.Qt.NoPen);g.drawRoundedRect(0,0,64,64,15,15);g.setPen(G.QPen(G.QColor('#ffffff'),5,C.Qt.SolidLine,C.Qt.RoundCap));g.drawLine(18,20,46,20);g.drawLine(18,32,37,32);g.drawLine(18,44,46,44);g.end();return G.QIcon(p)
 
 class Capture(W.QDialog):
     def __init__(self,win):
-        super().__init__(win);self.win=win;self.store=win.store;self.setWindowTitle('先放這裡 · Threadback');self.resize(620,420);self.setWindowFlag(C.Qt.WindowStaysOnTopHint);self.id=self.store.setting('draft');self.loading=True
-        l=W.QVBoxLayout(self);l.setContentsMargins(24,24,24,24);l.addWidget(label('想到什麼，就先寫下來。','heading'));l.addWidget(label('不用先分類。Esc 收起，內容仍會保存。','muted')); self.editor=W.QPlainTextEdit();self.editor.setPlaceholderText('輸入或貼上 Markdown…');l.addWidget(self.editor,1);self.status=label('準備好接住念頭','muted');l.addWidget(self.status)
+        super().__init__(win);self.win=win;self.store=win.store;self.setWindowTitle('先放這裡 · Threadback');self.resize(650,430);self.setWindowFlag(C.Qt.WindowStaysOnTopHint);self.id=self.store.setting('draft');self.loading=True
+        l=W.QVBoxLayout(self);l.setContentsMargins(26,25,26,23);l.setSpacing(12);l.addWidget(label('QUICK CAPTURE  /  隨手記','eyebrow'));l.addWidget(label('想到什麼，就先寫下來。','heading'));l.addWidget(label('不用先分類。Esc 收起，內容仍會保存。','muted')); self.editor=W.QPlainTextEdit();self.editor.setPlaceholderText('輸入或貼上 Markdown…');l.addWidget(self.editor,1);self.status=label('準備好接住念頭','muted');l.addWidget(self.status)
         if self.id and self.store.get(self.id):self.editor.setPlainText(self.store.get(self.id)['body'])
         else:self.id=None
         l.addLayout(row(button('現在處理',self.expand),button('另試一條路',self.branch),None,button('放好回去',self.finish,True)))
@@ -50,7 +50,7 @@ class Capture(W.QDialog):
         if self.flush():self.store.set('draft',None);self.accept()
     def expand(self):
         if self.flush() and self.id and self.win.flush():
-            self.store.expand(self.id,self.win.current);self.win.load(self.id);self.win.showNormal();self.accept()
+            self.store.expand(self.id,self.win.current);self.win.load(self.id);self.win.show_main();self.accept()
     def branch(self):
         if not self.win.current:self.expand();return
         if self.flush() and self.win.flush():
@@ -59,7 +59,7 @@ class Capture(W.QDialog):
             with self.store.tx():
                 parent=self.win.current;rev=self.store._revision(parent);p=self.store.get(parent);self.store._push(parent)
                 self.store.db.execute("UPDATE items SET kind='branch',parent=?,base_revision=?,project=? WHERE id=?",(parent,rev,p['project'],self.id));self.store._set('draft',None);self.store._set('active',self.id)
-            self.win.load(self.id);self.win.showNormal();self.accept()
+            self.win.load(self.id);self.win.show_main();self.accept()
     def reject(self):
         if self.flush():super().reject()
     def closeEvent(self,e):
@@ -68,11 +68,11 @@ class Capture(W.QDialog):
 
 class TaskDialog(W.QDialog):
     def __init__(self,win):
-        super().__init__(win);self.win=win;self.setWindowTitle('待辦與提醒');self.resize(870,520);self.id=None;self.selected=None
-        l=W.QVBoxLayout(self);l.setContentsMargins(20,20,20,20);l.addWidget(label('待辦事項','heading'));l.addWidget(label('完成期限與提醒時間各自獨立。','muted'));s=W.QSplitter();self.list=W.QListWidget();s.addWidget(self.list);p=W.QWidget();f=W.QVBoxLayout(p);self.name=label('選擇一項待辦','heading');f.addWidget(self.name);self.due_on=W.QCheckBox('設定完成期限');self.due=W.QDateTimeEdit(C.QDateTime.currentDateTime().addDays(1));self.rem_on=W.QCheckBox('設定提醒');self.rem=W.QDateTimeEdit(C.QDateTime.currentDateTime().addSecs(3600));
+        super().__init__(win);self.win=win;self.setWindowTitle('待辦與提醒');self.resize(860,540);self.id=None;self.selected=None
+        l=W.QVBoxLayout(self);l.setContentsMargins(20,20,20,20);l.addWidget(label('待辦事項','heading'));l.addWidget(label('完成期限與提醒時間各自獨立。','muted'));s=W.QSplitter();self.list=W.QListWidget();style_context_list(self.list,win.store.setting('dark',False));s.addWidget(self.list);p=W.QWidget();f=W.QVBoxLayout(p);f.setContentsMargins(20,8,0,0);self.name=label('選擇一項待辦','heading');f.addWidget(self.name);self.due_on=W.QCheckBox('設定完成期限');self.due=W.QDateTimeEdit(C.QDateTime.currentDateTime().addDays(1));self.rem_on=W.QCheckBox('設定提醒');self.rem=W.QDateTimeEdit(C.QDateTime.currentDateTime().addSecs(3600));
         for x in (self.due,self.rem):x.setCalendarPopup(True);x.setDisplayFormat('yyyy/MM/dd HH:mm')
         for x in (self.due_on,self.due,self.rem_on,self.rem):f.addWidget(x)
-        self.due_on.toggled.connect(self.due.setEnabled);self.rem_on.toggled.connect(self.rem.setEnabled);f.addWidget(label('時間以 Windows 本機時區顯示。','muted'));f.addWidget(button('更新日期與提醒',self.save,True));f.addWidget(button('10 分鐘後提醒',self.snooze));f.addWidget(button('完成 / 重新開啟',self.toggle_done));f.addWidget(button('接著做這件事',self.open,True));f.addStretch();s.addWidget(p);s.setSizes([500,350]);l.addWidget(s,1);self.list.currentItemChanged.connect(self.choose);self.refresh()
+        self.due_on.toggled.connect(self.due.setEnabled);self.rem_on.toggled.connect(self.rem.setEnabled);f.addWidget(label('時間以 Windows 本機時區顯示。','muted'));f.addWidget(button('更新日期與提醒',self.save));f.addWidget(button('10 分鐘後提醒',self.snooze));f.addWidget(button('完成 / 重新開啟',self.toggle_done));f.addSpacing(8);f.addWidget(button('接著做這件事',self.open,True));f.addStretch();s.addWidget(p);s.setSizes([500,350]);l.addWidget(s,1);self.list.currentItemChanged.connect(self.choose);self.refresh()
     def refresh(self):
         self.list.clear()
         for t in self.win.store.tasks(project=self.win.workspace_filter):
@@ -98,16 +98,54 @@ class TaskDialog(W.QDialog):
 
 class Main(W.QMainWindow, ContextUI):
     def __init__(self,store):
-        super().__init__();self.store=store;self.current=None;self.loading=False;self.dirty=False;self.allow_exit=False;self.capture_window=None;self.notified=set();self.park_notified=set();self.setWindowTitle('續線 Threadback');self.setWindowIcon(icon());self.resize(1180,760);self.setMinimumSize(760,560);self.setStyleSheet(STYLE)
-        root=W.QWidget();self.setCentralWidget(root);layout=W.QHBoxLayout(root);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
-        side=W.QWidget();side.setObjectName('sidebar');side.setFixedWidth(248);s=W.QVBoxLayout(side);s.setContentsMargins(15,22,15,16);s.addWidget(label('續線  Threadback','brand'));s.addWidget(label('讓每次離開都有回來的地方','muted'));self.context_init(s);s.addWidget(button('＋ 先放這裡',self.capture,True));s.addWidget(button('待辦事項與提醒',self.tasks));s.addWidget(button('匯入 VS Code 未存檔分頁',self.import_vscode));self.search=W.QLineEdit();self.search.setPlaceholderText('搜尋工作 / 專案 / 文字');s.addWidget(self.search);self.search_timer=C.QTimer(self);self.search_timer.setSingleShot(True);self.search_timer.timeout.connect(self.refresh);self.search.textChanged.connect(lambda:self.search_timer.start(150));s.addWidget(label('最近留下的位置','muted'));self.list=W.QListWidget();self.list.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff);self.list.setTextElideMode(C.Qt.ElideRight);self.list.itemClicked.connect(self.pick);s.addWidget(self.list,1);s.addWidget(button('備份與資料',self.backups));s.addWidget(button('回收區',self.trash));s.addWidget(button('切換亮色 / 暗色',self.theme));s.addWidget(button('新手引導',self.show_onboarding));s.addWidget(label('Windows 11 · 本機 Portable','muted'));layout.addWidget(side)
-        main=W.QWidget();m=W.QVBoxLayout(main);m.setContentsMargins(30,22,30,16);m.setSpacing(12);layout.addWidget(main,1);m.addLayout(row(label('工作空間 / Markdown','muted'),None,button('新工作',self.new),button('試另一條路',self.branch),button('接續包',self.pack),button('分支／版本',self.branch_timeline)))
-        self.head=W.QLineEdit();self.head.setPlaceholderText('標題（可留空）');self.head.setStyleSheet('font-size:24px;font-weight:600;border:none;padding:6px');m.addWidget(self.head);self.project=W.QLineEdit();self.project.setPlaceholderText('專案（選填）');m.addWidget(self.project);m.addWidget(label('回來後，從這裡繼續','muted'));self.next=W.QLineEdit();self.next.setObjectName('next');self.next.setPlaceholderText('下一步（選填，隨時可修改）');m.addWidget(self.next)
-        self.editor=W.QPlainTextEdit();self.editor.setPlaceholderText('直接開始寫，支援 Markdown…');self.editor.setTabStopDistance(32);self.preview=W.QTextBrowser();self.preview.setOpenLinks(False);self.preview.setOpenExternalLinks(False);self.stack=W.QStackedWidget();self.stack.addWidget(self.editor);self.stack.addWidget(self.preview);m.addLayout(row(button('編輯 / 閱讀',self.toggle_preview),button('設為待辦',self.make_task),button('帶回結論',self.conclusion),None,button('指令面板',self.command_palette),button('複製全文',lambda:W.QApplication.clipboard().setText(self.editor.toPlainText()))));m.addWidget(self.stack,1)
-        self.more_menu=W.QMenu(self);
-        for name,fn in [('固定／取消固定',self.pin_current),('暫存目前工作',self.park_current),('完成／重新開啟工作',self.complete_current),('搜尋歷史版本',self.history_search),('全域快捷鍵設定',self.hotkey_settings)]:self.more_menu.addAction(name,fn)
-        more=W.QPushButton('更多操作');more.setMenu(self.more_menu);m.addWidget(more,0,C.Qt.AlignRight)
-        self.ret=W.QWidget();self.ret.setObjectName('returnbar');r=W.QHBoxLayout(self.ret);self.retlabel=label('');r.addWidget(self.retlabel,1);r.addWidget(button('回去接著做',self.go_back,True));m.addWidget(self.ret);self.status=label('● 準備好','muted');m.addLayout(row(self.status,None,button('救援另存',self.rescue),button('移入回收區',self.delete)))
+        super().__init__();self.store=store;self.current=None;self.loading=False;self.dirty=False;self.allow_exit=False;self.capture_window=None;self.notified=set();self.park_notified=set()
+        self.setWindowTitle('續線  Threadback');self.setWindowIcon(icon());self.resize(1320,820);self.setMinimumSize(860,560)
+        self._icon_buttons=[];self.focus_mode=False;self.setStyleSheet(stylesheet(store.setting('dark',False)))
+        root=W.QWidget();root.setObjectName('root');self.setCentralWidget(root)
+        layout=W.QHBoxLayout(root);layout.setContentsMargins(0,0,0,0);layout.setSpacing(0)
+        rail_content=W.QWidget();rail_content.setObjectName('sidebar');self.rail=W.QScrollArea();self.rail.setFrameShape(W.QFrame.NoFrame);self.rail.setWidgetResizable(True);self.rail.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff);self.rail.setFixedWidth(200);self.rail.setWidget(rail_content)
+        s=W.QVBoxLayout(rail_content);s.setContentsMargins(14,20,14,14);s.setSpacing(5)
+        brand= W.QHBoxLayout();brand.setSpacing(9);mark=W.QLabel();mark.setPixmap(icon().pixmap(30,30));brand.addWidget(mark);brand.addWidget(label('Threadback','brand'),1);s.addLayout(brand)
+        s.addWidget(label('續線 · 思緒工作室','muted'))
+        s.addSpacing(15);s.addWidget(label('工作區','section'));self.context_init(s,add_nav=False)
+        s.addSpacing(12);s.addWidget(self.action('先放這裡','plus',self.capture,'primary','Ctrl + Alt + Space'))
+        s.addSpacing(13);s.addWidget(label('今天的工作','section'))
+        for name,ico,fn in [('接續中心','resume',self.resume_center),('回程堆疊','stack',self.stack_dialog),('停車場','park',self.parking_dialog),('待辦事項與提醒','tasks',self.tasks)]:
+            s.addWidget(self.action(name,ico,fn,'nav'))
+        s.addStretch(1);s.addWidget(label('工作室','section'))
+        for name,ico,fn in [('匯入 VS Code 分頁','import',self.import_vscode),('備份與資料','backup',self.backups),('回收區','trash',self.trash),('新手引導','help',self.show_onboarding),('切換外觀','theme',self.theme)]:
+            s.addWidget(self.action(name,ico,fn,'nav'))
+        s.addSpacing(7);s.addWidget(label('本機儲存 · 免安裝','muted'));layout.addWidget(self.rail)
+        self.library=W.QWidget();self.library.setObjectName('library');self.library.setMinimumWidth(220)
+        ls=W.QVBoxLayout(self.library);ls.setContentsMargins(13,21,13,14);ls.setSpacing(10)
+        self.library_title=label('所有工作','libraryTitle');ls.addLayout(row(self.library_title,None,self.action('','plus',self.new,'quiet','新工作')))
+        self.search=W.QLineEdit();self.search.setObjectName('search');self.search.setPlaceholderText('搜尋思緒  ·  Ctrl+K');self.search.setClearButtonEnabled(True);ls.addWidget(self.search)
+        self.search_timer=C.QTimer(self);self.search_timer.setSingleShot(True);self.search_timer.timeout.connect(self.refresh);self.search.textChanged.connect(lambda:self.search_timer.start(150))
+        self.list_caption=label('最近留下的位置','section');ls.addWidget(self.list_caption)
+        self.list=W.QListWidget();self.list.setObjectName('workList');self.list.setItemDelegate(WorkDelegate(self.list));self.list.setMouseTracking(True);self.list.setHorizontalScrollBarPolicy(C.Qt.ScrollBarAlwaysOff);self.list.setUniformItemSizes(True);self.list.itemClicked.connect(self.pick);self.list.itemActivated.connect(self.pick);ls.addWidget(self.list,1)
+        self.empty_list=label('目前沒有符合的工作。\n直接新增，或換個搜尋詞。','muted');ls.addWidget(self.empty_list);self.empty_list.hide()
+        ls.addWidget(self.action('指令面板','command',self.command_palette,'quiet','Ctrl + Shift + P'))
+        self.writing=W.QWidget();self.writing.setObjectName('writing');self.writing.setMinimumWidth(420)
+        self.split=W.QSplitter(C.Qt.Horizontal);self.split.setHandleWidth(1);self.split.setChildrenCollapsible(False);self.split.addWidget(self.library);self.split.addWidget(self.writing);self.split.setSizes([270,840]);self.split.setStretchFactor(0,0);self.split.setStretchFactor(1,1);layout.addWidget(self.split,1)
+        m=W.QVBoxLayout(self.writing);self.writing_layout=m;m.setContentsMargins(28,20,28,18);m.setSpacing(10)
+        self.breadcrumb=label('工作空間 / Markdown','eyebrow')
+        self.focus_btn=self.action('專注','focus',self.toggle_focus,'quiet','專注模式 · Ctrl+Shift+F')
+        self.more_menu=W.QMenu(self)
+        for name,fn in [('固定／取消固定',self.pin_current),('暫存目前工作',self.park_current),('完成／重新開啟工作',self.complete_current),('搜尋歷史版本',self.history_search),('全域快捷鍵設定',self.hotkey_settings),('複製全文',lambda:W.QApplication.clipboard().setText(self.editor.toPlainText())),('救援另存',self.rescue),('移入回收區',self.delete)]:self.more_menu.addAction(name,fn)
+        more=W.QPushButton('更多操作  ···');more.setObjectName('quiet');more.setMenu(self.more_menu)
+        m.addLayout(row(self.breadcrumb,None,self.focus_btn,more))
+        self.head=W.QLineEdit();self.head.setObjectName('title');self.head.setPlaceholderText('未命名的思緒');self.head.setAccessibleName('工作標題');m.addWidget(self.head)
+        self.project=W.QLineEdit();self.project.setObjectName('project');self.project.setPlaceholderText('未分類 · 輸入專案名稱');self.project.setAccessibleName('專案');m.addLayout(row(label('專案','section'),self.project))
+        next_card=W.QWidget();next_card.setObjectName('nextCard');nc=W.QVBoxLayout(next_card);nc.setContentsMargins(13,8,13,8);nc.setSpacing(1);nc.addWidget(label('下一步  ·  回來時從這裡開始','eyebrow'));self.next=W.QLineEdit();self.next.setObjectName('next');self.next.setPlaceholderText('寫下你下一個想做的動作…');nc.addWidget(self.next);m.addWidget(next_card)
+        self.ret=W.QWidget();self.ret.setObjectName('returnbar');r=W.QHBoxLayout(self.ret);r.setContentsMargins(13,7,9,7);self.retlabel=label('');r.addWidget(self.retlabel,1);r.addWidget(self.action('回去接著做','return',self.go_back,'primary'));m.addWidget(self.ret)
+        self.editor=W.QPlainTextEdit();self.editor.setObjectName('writingEditor');self.editor.setPlaceholderText('直接開始寫，支援 Markdown…');self.editor.setTabStopDistance(32);self.editor.document().setDocumentMargin(9);self.highlighter=MarkdownHighlighter(self.editor.document())
+        self.preview=W.QTextBrowser();self.preview.setObjectName('readingEditor');self.preview.setOpenLinks(False);self.preview.setOpenExternalLinks(False);self.preview.document().setDocumentMargin(9)
+        self.stack=W.QStackedWidget();self.stack.addWidget(self.editor);self.stack.addWidget(self.preview)
+        self.preview_btn=self.action('閱讀預覽','file',self.toggle_preview,'quiet')
+        m.addLayout(row(self.preview_btn,self.action('設為待辦','tasks',self.make_task,'quiet'),None,self.action('試另一條路','branch',self.branch,'quiet'),self.action('分支／版本','clock',self.branch_timeline,'quiet')))
+        rule=W.QFrame();rule.setObjectName('rule');rule.setFixedHeight(1);m.addWidget(rule);m.addWidget(self.stack,1)
+        self.status=label('● 準備好','status')
+        m.addLayout(row(self.status,None,self.action('帶回結論','return',self.conclusion,'quiet'),self.action('接續包','file',self.pack,'quiet')))
         self.timer=C.QTimer(self);self.timer.setSingleShot(True);self.timer.timeout.connect(self.flush)
         for w in (self.head,self.project,self.next,self.editor):w.textChanged.connect(self.changed)
         self.editor.cursorPositionChanged.connect(self.position_changed);self.editor.verticalScrollBar().valueChanged.connect(self.position_changed)
@@ -115,7 +153,7 @@ class Main(W.QMainWindow, ContextUI):
         if W.QSystemTrayIcon.isSystemTrayAvailable():self.tray.show()
         self.reminder_timer=C.QTimer(self);self.reminder_timer.timeout.connect(self.check_reminders);self.reminder_timer.start(15000)
         self.backup_pool=concurrent.futures.ThreadPoolExecutor(max_workers=1);self.backup_future=None;self.maintenance_future=None;self.backup_timer=C.QTimer(self);self.backup_timer.timeout.connect(self.auto_backup);self.backup_timer.start(60000);self.maintenance_timer=C.QTimer(self);self.maintenance_timer.timeout.connect(self.maintenance);self.maintenance_timer.start(60000)
-        for key,fn in [('Ctrl+N',self.capture),('Ctrl+K',self.search.setFocus),('Ctrl+Alt+Left',self.go_back),('Ctrl+Shift+B',self.branch),('Ctrl+Shift+T',self.make_task),('Ctrl+S',self.flush)]:G.QShortcut(G.QKeySequence(key),self,activated=fn)
+        for key,fn in [('Ctrl+N',self.capture),('Ctrl+K',self.focus_search),('Ctrl+Alt+Left',self.go_back),('Ctrl+Shift+B',self.branch),('Ctrl+Shift+T',self.make_task),('Ctrl+S',self.flush),('Ctrl+Shift+F',self.toggle_focus)]:G.QShortcut(G.QKeySequence(key),self,activated=fn)
         old=store.setting('active');old=old if old and store.get(old) and store.get(old)['status']!='deleted' else None
         self.load(old);self.refresh();self.apply_theme();C.QTimer.singleShot(500,self.check_reminders)
     def show_onboarding(self):
@@ -131,17 +169,40 @@ class Main(W.QMainWindow, ContextUI):
         if not self.store.setting('onboarding_seen', False) and not self.store.summaries(limit=1,include_closed=True) and not self.dirty:
             self.show_onboarding()
 
+    def action(self,text,name,fn,role='',tip=''):
+        b=button(text,fn);b.setObjectName(role);b.setIconSize(C.QSize(17,17));self._icon_buttons.append((b,name));b.setToolTip(tip or text);b.setAccessibleName(text or tip);return b
     def apply_theme(self):
-        dark=self.store.setting('dark',False)
-        style=STYLE
-        if dark:
-            colors={'#fff':'#222a26','#243b30':'#e7eee7','#f5f7f1':'#191f1d','#f2f5ef':'#1e2822','#315e48':'#315e48','#65756a':'#b0bfb4','#d9e2d6':'#3f4c43','#d6dfd2':'#3f4c43','#edf3e9':'#34483a','#dfeadd':'#34483a','#203c2c':'#e7eee7','#e9f0e5':'#2d3c31','#f0f5ec':'#2d3c31','#d4e2d0':'#465449'}
-            import re
-            style=re.sub(r'#[0-9a-fA-F]{3,6}\b',lambda m:colors.get(m[0],m[0]),style)
-        self.setStyleSheet(style)
+        dark=self.store.setting('dark',False);p=DARK if dark else LIGHT
+        self.setStyleSheet(stylesheet(dark))
+        palette=G.QPalette()
+        for role,key in [(G.QPalette.Window,'surface'),(G.QPalette.Base,'surface'),(G.QPalette.AlternateBase,'list'),(G.QPalette.WindowText,'text'),(G.QPalette.Text,'text'),(G.QPalette.Button,'rail'),(G.QPalette.ButtonText,'text'),(G.QPalette.Highlight,'selected'),(G.QPalette.HighlightedText,'text'),(G.QPalette.PlaceholderText,'muted')]:
+            palette.setColor(role,G.QColor(p[key]))
+        self.setPalette(palette)
+        for b,name in self._icon_buttons:b.setIcon(glyph(name,p['white'] if b.objectName()=='primary' else p['muted']))
+        self.list.setProperty('dark',dark);self.list.viewport().update();was_loading=self.loading;self.loading=True
+        try:self.highlighter.set_dark(dark)
+        finally:self.loading=was_loading
+        self.preview.document().setDefaultStyleSheet(f"body {{color:{p['text']};}} a {{color:{p['accent_text']};}}")
+    def toggle_focus(self):
+        self.focus_mode=not self.focus_mode
+        self.rail.setVisible(not self.focus_mode);self.library.setVisible(not self.focus_mode)
+        self.focus_btn.setText('退出專注' if self.focus_mode else '專注');self.focus_btn.setToolTip('退出專注模式 · Ctrl+Shift+F' if self.focus_mode else '專注模式 · Ctrl+Shift+F')
+        self.update_writing_margins();self.editor.setFocus()
+    def update_writing_margins(self):
+        margin=max(28,(self.width()-920)//2) if self.focus_mode else 28
+        self.writing_layout.setContentsMargins(margin,20,margin,18)
+    def resizeEvent(self,event):
+        super().resizeEvent(event)
+        if hasattr(self,'writing_layout'):self.update_writing_margins()
     def theme(self):
         self.store.set('dark',not self.store.setting('dark',False));self.apply_theme()
-    def show_main(self):self.showNormal();self.raise_();self.activateWindow()
+    def focus_search(self):
+        if self.focus_mode:self.toggle_focus()
+        self.search.setFocus()
+    def show_main(self):
+        if self.isMinimized():self.showNormal()
+        else:self.show()
+        self.raise_();self.activateWindow()
     def changed(self):
         if self.loading:return
         self.dirty=True;self.status.setText('保存中…')
@@ -155,22 +216,23 @@ class Main(W.QMainWindow, ContextUI):
         if not self.dirty:return True
         try:
             body=self.editor.toPlainText();t=self.head.text();p=self.project.text();n=self.next.text()
+            created=False
             if not self.current:
                 if not any((body,t,p,n)):self.dirty=False;return True
-                self.current=self.store.create(kind='work',project=p or self.workspace_filter or '');self.store.activate(self.current)
+                self.current=self.store.create(kind='work',project=p or self.workspace_filter or '');self.store.activate(self.current);created=True
             old=self.store.get(self.current);old_project=old['project'];content_changed=(body,t,n,p)!=(old['body'],old['title'],old['next_step'],old_project);self.store.save(self.current,body,t,n,p,self.editor.textCursor().position(),self.editor.verticalScrollBar().value());
-            if p!=old_project:
+            if p!=old_project or created:
                 if self.workspace_filter is not None:self.workspace_filter=p;self.store.set('workspace_filter',p)
                 self.refresh_workspaces()
             self.dirty=False;self.status.setText('● 已保存於本機');self.status.setStyleSheet('');
-            if content_changed:self.refresh()
+            if content_changed or created:self.refresh()
             return True
         except Exception as e:self.status.setText('尚有內容未寫入：'+str(e));self.status.setStyleSheet('color:#a14a26;font-weight:bold');return False
     def load(self,id):
         self.loading=True;self.current=id;self.dirty=False;self.timer.stop();x=self.store.get(id) if id else None
         if x and self.workspace_filter is not None and x['project']!=self.workspace_filter:
             self.workspace_filter=x['project'];self.store.set('workspace_filter',self.workspace_filter);self.refresh_workspaces()
-        self.head.setText(x['title'] if x else '');self.project.setText(x['project'] if x else (self.workspace_filter or ''));self.next.setText(x['next_step'] if x else '');self.editor.setPlainText(x['body'] if x else '');self.stack.setCurrentIndex(0)
+        self.head.setText(x['title'] if x else '');self.project.setText(x['project'] if x else (self.workspace_filter or ''));self.next.setText(x['next_step'] if x else '');self.editor.setPlainText(x['body'] if x else '');self.stack.setCurrentIndex(0);self.preview_btn.setText('閱讀預覽')
         if x:
             c=self.editor.textCursor();c.setPosition(min(x['cursor'],self.editor.document().characterCount()-1));self.editor.setTextCursor(c);self.editor.verticalScrollBar().setValue(x['scroll']);self.store.activate(id)
         else:self.store.activate(None)
@@ -178,9 +240,14 @@ class Main(W.QMainWindow, ContextUI):
     def reload_current(self):self.load(self.current)
     def refresh(self,*a):
         self.list.clear();query=self.search.text()
-        for x in self.store.summaries(query,project=self.workspace_filter):
-            it=W.QListWidgetItem(('★ ' if x['pinned'] else '')+title(x)+'\n'+(x['next_step'] or x['project'] or {'capture':'隨手記','branch':'支線','work':'工作'}.get(x['kind'],'工作'))[:55]);it.setData(C.Qt.UserRole,x['id']);self.list.addItem(it)
+        results=self.store.summaries(query,project=self.workspace_filter)
+        self.library_title.setText('所有工作' if self.workspace_filter is None else self.workspace_filter or '未分類')
+        self.list_caption.setText(('搜尋結果' if query else '最近留下的位置')+'  ·  '+str(len(results))+('+' if len(results)==200 else ''))
+        for x in results:
+            name=title(x);sub=(x['next_step'] or x['project'] or '尚未設定下一步')[:100];kind={'capture':'隨手記','branch':'支線','work':'工作'}.get(x['kind'],'工作')
+            it=W.QListWidgetItem(name+'\n'+sub);it.setData(C.Qt.UserRole,x['id']);it.setData(C.Qt.UserRole+1,(name,sub,kind,bool(x['pinned'])));it.setToolTip(name+'\n'+sub);self.list.addItem(it)
             if x['id']==self.current:self.list.setCurrentItem(it)
+        self.empty_list.setVisible(not results)
         f=self.store.frame();self.ret.setVisible(bool(f));self.retlabel.setText('回程已留下 · '+title(f)+'\n'+(f['next_step'] or '回到上次的位置') if f else '')
     def pick(self,it):
         id=it.data(C.Qt.UserRole)
@@ -214,10 +281,10 @@ class Main(W.QMainWindow, ContextUI):
         if self.stack.currentIndex()==0:
             # Qt's document Markdown parser, not a web engine. No remote image loading.
             text=self.editor.toPlainText();import re
-            text=re.sub(r'!\[([^\]]*)\]\([^)]*\)',r'[圖片：\1]',text);self.preview.document().setMarkdown(text,G.QTextDocument.MarkdownFeature.MarkdownDialectGitHub | G.QTextDocument.MarkdownFeature.MarkdownNoHTML);self.stack.setCurrentIndex(1)
-        else:self.stack.setCurrentIndex(0);self.editor.setFocus()
+            text=re.sub(r'!\[([^\]]*)\]\([^)]*\)',r'[圖片：\1]',text);self.preview.document().setMarkdown(text,G.QTextDocument.MarkdownFeature.MarkdownDialectGitHub | G.QTextDocument.MarkdownFeature.MarkdownNoHTML);self.stack.setCurrentIndex(1);self.preview_btn.setText('返回編輯')
+        else:self.stack.setCurrentIndex(0);self.preview_btn.setText('閱讀預覽');self.editor.setFocus()
     def make_task(self):
-        self.stack.setCurrentIndex(0);c=self.editor.textCursor();c.movePosition(G.QTextCursor.StartOfBlock);c.insertText('- [ ] ');self.editor.setTextCursor(c);self.editor.setFocus()
+        self.stack.setCurrentIndex(0);self.preview_btn.setText('閱讀預覽');c=self.editor.textCursor();c.movePosition(G.QTextCursor.StartOfBlock);c.insertText('- [ ] ');self.editor.setTextCursor(c);self.editor.setFocus()
     def tasks(self):
         if self.flush():self.show_main();TaskDialog(self).exec()
     def check_reminders(self):
@@ -315,7 +382,7 @@ class Main(W.QMainWindow, ContextUI):
                 status.setText('請勾選要匯入的分頁。'); return
             try:
                 ids, skipped = self.store.import_vscode(chosen)
-                self.refresh()
+                self.refresh_workspaces();self.refresh()
                 W.QMessageBox.information(dialog, '匯入完成', f'已新增 {len(ids)} 筆，略過 {skipped} 筆重複快照。可在左側搜尋 VS Code 匯入。')
                 dialog.accept()
             except Exception as e: W.QMessageBox.warning(dialog, '匯入失敗', str(e))

@@ -65,6 +65,26 @@ class UITests(unittest.TestCase):
         self.s.create('- [ ] task','work')
         dialog=TaskDialog(self.w); dialog.reject(); self.assertEqual(dialog.result(),0)
 
+    def test_premium_layout_focus_theme_and_selection(self):
+        from PySide6 import QtCore as C
+        self.w.resize(860,560);self.w.show();self.app.processEvents()
+        self.assertLessEqual(self.w.size().width(),1000)
+        a=self.s.create('first','work','First','Project')
+        b=self.s.create('second','work','Second','Project')
+        self.w.refresh_workspaces();self.w.load(a)
+        self.assertEqual(self.w.list.count(),2)
+        item=next(self.w.list.item(i) for i in range(self.w.list.count()) if self.w.list.item(i).data(C.Qt.UserRole)==b)
+        self.w.pick(item);self.assertEqual(self.w.current,b)
+        self.w.editor.appendPlainText('## pending')
+        self.w.toggle_focus();self.app.processEvents()
+        self.assertFalse(self.w.rail.isVisible());self.assertFalse(self.w.library.isVisible());self.assertTrue(self.w.editor.isVisible())
+        self.assertIn('pending',self.w.editor.toPlainText())
+        self.w.theme();self.assertTrue(self.s.setting('dark'));self.assertTrue(self.w.list.property('dark'))
+        self.w.focus_search();self.app.processEvents()
+        self.assertTrue(self.w.rail.isVisible());self.assertTrue(self.w.library.isVisible())
+        self.assertTrue(self.w.flush());self.assertIn('pending',self.s.get(b)['body'])
+        self.w.theme();self.assertFalse(self.s.setting('dark'))
+
     def test_markdown_preview(self):
         self.w.editor.setPlainText('# Title\n\n**bold**');self.w.toggle_preview();self.assertIn('Title',self.w.preview.toPlainText());self.w.toggle_preview();self.assertEqual(self.w.editor.toPlainText(),'# Title\n\n**bold**')
 

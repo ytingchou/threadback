@@ -31,9 +31,17 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 ![Threadback workspace](docs/screenshots/workspace.png)
 
+### Dark appearance and focus mode
+
+The original redesign uses a quiet, three-pane workspace (navigation, notes, writing), native Qt widgets, restrained indigo accents, and lightweight custom-painted rows. Focus mode hides both navigation panes and centers the writing surface, without changing the active note.
+
+| Dark appearance | Focus mode |
+| --- | --- |
+| ![Dark appearance](docs/screenshots/dark.png) | ![Focus mode](docs/screenshots/focus.png) |
+
 ### First-run walkthrough
 
-![16-topic interactive walkthrough](docs/screenshots/onboarding.png)
+![17-topic interactive walkthrough](docs/screenshots/onboarding.png)
 
 <details>
 <summary>View more screenshots — quick capture, interruption recovery, tasks, VS Code import and backup</summary>
@@ -74,7 +82,7 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 | Feature | Description |
 | --- | --- |
-| Guided onboarding | 16 illustrated topics covering the full P0 feature set; jump directly to any topic, skip, or reopen anytime. |
+| Guided onboarding | 17 illustrated topics covering the full P0 feature set; jump directly to any topic, skip, or reopen anytime. |
 | Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
 | Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
 | Context stack | Jump to any saved return point without consuming the others. |
@@ -90,7 +98,7 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 | Context handoff | Create an editable Markdown context package for another conversation or AI tool. |
 | Local persistence | Automatically save text and work position with SQLite; recover prior revisions and deleted notes. |
 | Backup and restore | Export a consistent database backup or Markdown with metadata; restore to a new database. |
-| Desktop experience | System tray, global capture shortcut where available, and light/dark themes. |
+| Desktop experience | Native three-pane workspace, light/dark themes, focus mode, Markdown syntax accents, system tray and configurable global capture shortcut. |
 
 ## Download
 
@@ -108,11 +116,11 @@ The executable must remain alongside its bundled dependencies.
 
 For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
 
-Example for v0.2.1:
+Example for v0.3.0:
 
 ~~~powershell
-git clone --depth 1 --branch v0.2.1 https://github.com/ytingchou/threadback.git threadback-v0.2.1
-cd threadback-v0.2.1
+git clone --depth 1 --branch v0.3.0 https://github.com/ytingchou/threadback.git threadback-v0.3.0
+cd threadback-v0.3.0
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
 ~~~
@@ -129,7 +137,7 @@ Development snapshots are available from successful [Windows portable build](htt
 
 ## Getting started
 
-A new, empty workspace displays the 16-topic **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button or Ctrl+Shift+P → 新手引導. Use the topic dropdown to jump directly to any feature, especially after an upgrade. Existing users are not forced through onboarding again. Existing workspaces are migrated automatically to schema 2; the resume center opens on launch by default (can be disabled). The screenshots use sample data only; the guide does not create any notes.
+A new, empty workspace displays the 17-topic **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button or Ctrl+Shift+P → 新手引導. Use the topic dropdown to jump directly to any feature, especially after an upgrade. Existing users are not forced through onboarding again. Existing workspaces are migrated automatically to schema 2; the resume center opens on launch by default (can be disabled). The screenshots use sample data only; the guide does not create any notes.
 
 1. **Write:** Open Threadback and start typing. A title and project are optional.
 2. **Capture:** Press Ctrl+Alt+Space (if available) to open a quick-capture window. Write or paste an idea.
@@ -157,11 +165,11 @@ The topic selector includes the following lessons; no example notes are inserted
 | 8–9 | Project workspaces, pinned items, completion/reopen |
 | 10–11 | Branch timeline, version diff/restore, current and historical text search |
 | 12–13 | Command palette, configurable Windows global capture hotkey and single-instance behavior |
-| 14–16 | Due dates/reminders, VS Code import, verified backup/restore |
+| 14–17 | Focus mode, theme switching, due dates/reminders, VS Code import, verified backup/restore |
 
 ## Import unsaved VS Code tabs
 
-Open **匯入 VS Code 未存檔分頁** in the sidebar.
+Open **匯入 VS Code 分頁** in the sidebar.
 
 - **Backup mode (no extension):** Threadback scans the standard VS Code, Insiders, and Code OSS Hot Exit backup folders on Windows. For portable or custom installations, select the Backups folder, user-data folder, or portable VS Code root. Backups can contain old workspaces or omit the latest in-memory changes, so preview before importing.
 - **Live mode (optional extension):** Install the included `threadback-vscode-drafts.vsix` from the extracted Threadback folder using VS Code's **Extensions: Install from VSIX...** command. Run **Threadback: Export Unsaved Tabs** in the Command Palette and save the JSON locally. In Threadback, select **開啟即時匯出 JSON**. This exports dirty and untitled text tabs across all tab groups in the current VS Code window; repeat in other windows. Notebooks and custom editors are not supported.
@@ -175,6 +183,7 @@ Open **匯入 VS Code 未存檔分頁** in the sidebar.
 | --- | --- |
 | Ctrl + Alt + Space | Global quick capture (Windows, if available) |
 | Ctrl + Shift + P | Command palette |
+| Ctrl + Shift + F | Toggle focus mode |
 | Ctrl + N | Quick capture |
 | Ctrl + K | Focus search |
 | Ctrl + Alt + Left | Return to the previous interruption point |
@@ -244,6 +253,7 @@ threadback/
 │   ├── __init__.py             # Application version
 │   ├── store.py                # SQLite storage, history, tasks and backups
 │   ├── ui.py                   # Qt desktop interface
+│   ├── design.py               # Native visual system, icons, list delegates and Markdown accents
 │   ├── onboarding.py           # First-run walkthrough
 │   └── vscode_import.py        # Read-only VS Code recovery and export parser
 ├── tests/                      # Storage and UI tests

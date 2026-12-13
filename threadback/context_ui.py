@@ -2,6 +2,7 @@
 import datetime as dt
 import difflib
 from PySide6 import QtCore as C, QtGui as G, QtWidgets as W
+from .design import style_context_list
 
 
 def label(text='', name='muted'):
@@ -17,6 +18,7 @@ def caption(r):return r['title'] or next((x.strip()[:65] for x in r['body'].spli
 
 def listing(parent, rows, text, key):
     w=W.QListWidget(parent)
+    owner=parent.parent();style_context_list(w,owner.store.setting('dark',False) if hasattr(owner,'store') else False)
     for r in rows:
         it=W.QListWidgetItem(text(r));it.setData(C.Qt.UserRole,key(r));w.addItem(it)
     if w.count():w.setCurrentRow(0)
@@ -24,12 +26,13 @@ def listing(parent, rows, text, key):
 
 
 class ContextUI:
-    def context_init(self, side):
+    def context_init(self, side, add_nav=True):
         self.workspace_filter=self.store.setting('workspace_filter');self.workspace_loading=False;self.hotkey_controller=None
         self.workspace=W.QComboBox();self.workspace.setToolTip('依專案切換工作區');side.addWidget(self.workspace)
         self.workspace.currentIndexChanged.connect(self.change_workspace)
-        side.addWidget(btn('接續中心',self.resume_center,True))
-        bar=W.QHBoxLayout();bar.addWidget(btn('回程堆疊',self.stack_dialog));bar.addWidget(btn('停車場',self.parking_dialog));side.addLayout(bar)
+        if add_nav:
+            side.addWidget(btn('接續中心',self.resume_center,True))
+            bar=W.QHBoxLayout();bar.addWidget(btn('回程堆疊',self.stack_dialog));bar.addWidget(btn('停車場',self.parking_dialog));side.addLayout(bar)
         G.QShortcut(G.QKeySequence('Ctrl+Shift+P'),self,activated=self.command_palette)
         self.refresh_workspaces()
 
@@ -79,7 +82,7 @@ class ContextUI:
 
     def stack_dialog(self):
         if not self.flush():return
-        d=W.QDialog(self);d.setWindowTitle('思緒暫存堆疊');d.resize(650,470);l=W.QVBoxLayout(d);l.addWidget(label('尚未接回的工作','heading'));l.addWidget(label('選擇任意回程位置。跳轉只消耗所選回程，其餘位置仍保留。'))
+        d=W.QDialog(self);d.setWindowTitle('思緒暫存堆疊');d.resize(650,470);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('尚未接回的工作','heading'));l.addWidget(label('選擇任意回程位置。跳轉只消耗所選回程，其餘位置仍保留。'))
         w=listing(d,self.store.frames(),lambda r:caption(r)+'\n'+(r['next_step'] or r['project'] or '上次編輯位置'),lambda r:r['seq']);l.addWidget(w,1)
         def jump():
             if w.currentItem():
@@ -89,7 +92,7 @@ class ContextUI:
 
     def park_current(self):
         if not self.flush() or not self.current:return
-        d=W.QDialog(self);d.setWindowTitle('先停在這裡');d.resize(500,340);l=W.QVBoxLayout(d);l.addWidget(label('什麼時候再浮現？','heading'))
+        d=W.QDialog(self);d.setWindowTitle('先停在這裡');d.resize(500,340);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('什麼時候再浮現？','heading'))
         mode=W.QComboBox();mode.addItems(['手動取回','指定時間','完成另一件工作後','下次開啟工作區']);l.addWidget(mode)
         when=W.QDateTimeEdit(C.QDateTime.currentDateTime().addDays(1));when.setCalendarPopup(True);when.setDisplayFormat('yyyy/MM/dd HH:mm');l.addWidget(when)
         after=W.QComboBox()
@@ -107,7 +110,7 @@ class ContextUI:
 
     def parking_dialog(self):
         if not self.flush():return
-        d=W.QDialog(self);d.setWindowTitle('思緒停車場');d.resize(640,450);l=W.QVBoxLayout(d);l.addWidget(label('先放下，適當時再回來','heading'))
+        d=W.QDialog(self);d.setWindowTitle('思緒停車場');d.resize(640,450);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('先放下，適當時再回來','heading'))
         rows=self.store.parking_items();modes={'manual':'手動取回','time':'指定時間','after':'等待另一工作完成','project':'開啟工作區時'}
         def text(r):
             target=r['target'] or ''
@@ -123,7 +126,7 @@ class ContextUI:
 
     def resume_center(self):
         if not self.flush():return
-        d=W.QDialog(self);d.setWindowTitle('接續中心');d.resize(720,630);l=W.QVBoxLayout(d);l.addWidget(label('回來接著做','heading'));l.addWidget(label('你的工作狀態，一直都在。'))
+        d=W.QDialog(self);d.setWindowTitle('接續中心');d.resize(720,560);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('RESUME CENTER  /  接續中心','eyebrow'));l.addWidget(label('回來接著做','heading'));l.addWidget(label('選擇一個位置，繼續還沒完成的思緒。'))
         rows=[];active=self.store.get(self.current) if self.current else None
         if active and active['status']=='open':rows.append(('上次停在這裡',caption(active),active['next_step'],active['id'],'item'))
         for r in self.store.frames()[:12]:rows.append(('尚有回程',caption(r),r['next_step'] or r['project'],r['seq'],'frame'))
@@ -131,10 +134,10 @@ class ContextUI:
             if r['ready']:rows.append(('思緒已浮現',caption(r),r['next_step'] or r['project'],r['item'],'park'))
         today=dt.datetime.now().astimezone().date();reminders={r['id'] for r in self.store.due()}
         for t in self.store.tasks():
-            if not t['done'] and (t['id'] in reminders or (t['due'] and dt.datetime.fromisoformat(t['due']).astimezone().date()<=today)):rows.append(('今天／逾期／到點提醒',t['text'],t['due'] or t['reminder'],(t['item'],t['line'],t['id']),'task'))
+            if not t['done'] and (t['id'] in reminders or (t['due'] and dt.datetime.fromisoformat(t['due']).astimezone().date()<=today)):rows.append(('今天／逾期／到點提醒',t['text'],dt.datetime.fromisoformat(t['due'] or t['reminder']).astimezone().strftime('%m/%d %H:%M'),(t['item'],t['line'],t['id']),'task'))
         if not rows:
             for r in self.store.summaries(limit=5):rows.append(('近期工作',caption(r),r['next_step'] or r['project'],r['id'],'item'))
-        w=W.QListWidget();l.addWidget(w,1)
+        w=W.QListWidget();style_context_list(w,self.store.setting('dark',False));l.addWidget(w,1)
         for kind,name,next_,id,action in rows:
             it=W.QListWidgetItem(kind+' · '+name+'\n'+(next_ or '直接開始'));it.setData(C.Qt.UserRole,(id,action));w.addItem(it)
         if w.count():w.setCurrentRow(0)
@@ -161,7 +164,7 @@ class ContextUI:
 
     def branch_timeline(self):
         if not self.flush() or not self.current:return
-        d=W.QDialog(self);d.setWindowTitle('思緒分支與版本差異');d.resize(980,650);l=W.QVBoxLayout(d);l.addWidget(label('思緒分支時間軸','heading'))
+        d=W.QDialog(self);d.setWindowTitle('思緒分支與版本差異');d.resize(980,650);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('思緒分支時間軸','heading'))
         split=W.QSplitter();tree=W.QTreeWidget();tree.setHeaderLabel('主線 / 支線');split.addWidget(tree);panel=W.QWidget();p=W.QVBoxLayout(panel);versions=W.QListWidget();p.addWidget(versions,1);diff=W.QPlainTextEdit();diff.setReadOnly(True);p.addWidget(diff,2);split.addWidget(panel);split.setSizes([300,680]);l.addWidget(split,1)
         nodes={}
         for r in self.store.branch_tree(self.current):
@@ -192,7 +195,7 @@ class ContextUI:
     def history_search(self):
         q,ok=W.QInputDialog.getText(self,'搜尋歷史版本','文字（含中文）')
         if not ok or not q.strip():return
-        d=W.QDialog(self);d.resize(700,490);d.setWindowTitle('歷史搜尋結果');l=W.QVBoxLayout(d);rows=self.store.history_matches(q);w=listing(d,rows,lambda r:caption(r)+' · '+r['created'][:19]+'\n'+r['body'][:100],lambda r:(r['item'],r['id']));l.addWidget(w,1);preview=W.QPlainTextEdit();preview.setReadOnly(True);l.addWidget(preview,1)
+        d=W.QDialog(self);d.resize(700,490);d.setWindowTitle('歷史搜尋結果');l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);rows=self.store.history_matches(q);w=listing(d,rows,lambda r:caption(r)+' · '+r['created'][:19]+'\n'+r['body'][:100],lambda r:(r['item'],r['id']));l.addWidget(w,1);preview=W.QPlainTextEdit();preview.setReadOnly(True);l.addWidget(preview,1)
         def show():
             if w.currentItem():
                 id,rev=w.currentItem().data(C.Qt.UserRole);preview.setPlainText(self.store.revision_detail(id,rev)['body'])
@@ -200,8 +203,8 @@ class ContextUI:
 
     def command_palette(self):
         if not self.flush():return
-        d=W.QDialog(self);d.setWindowTitle('Command Palette');d.resize(660,500);l=W.QVBoxLayout(d);q=W.QLineEdit();q.setPlaceholderText('輸入操作名稱或搜尋工作…');l.addWidget(q);w=W.QListWidget();l.addWidget(w,1)
-        commands=[('快速記錄 / Capture',self.capture),('新工作',self.new),('接續中心',self.resume_center),('回程堆疊',self.stack_dialog),('思緒停車場',self.parking_dialog),('暫存目前工作',self.park_current),('固定 / 取消固定目前工作',self.pin_current),('完成 / 重新開啟工作',self.complete_current),('分支時間軸和差異',self.branch_timeline),('搜尋歷史版本',self.history_search),('待辦與提醒',self.tasks),('匯入 VS Code',self.import_vscode),('備份與資料',self.backups),('快捷鍵設定',self.hotkey_settings),('新手引導',self.show_onboarding)]
+        d=W.QDialog(self);d.setWindowTitle('Command Palette');d.resize(660,480);l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('COMMAND PALETTE  /  指令面板','eyebrow'));q=W.QLineEdit();q.setPlaceholderText('輸入操作名稱或搜尋工作…');l.addWidget(q);w=W.QListWidget();style_context_list(w,self.store.setting('dark',False));l.addWidget(w,1);l.addWidget(label('↑ ↓ 選擇  ·  Enter 開啟  ·  Esc 關閉'))
+        commands=[('快速記錄 / Capture',self.capture),('新工作',self.new),('接續中心',self.resume_center),('回程堆疊',self.stack_dialog),('思緒停車場',self.parking_dialog),('暫存目前工作',self.park_current),('固定 / 取消固定目前工作',self.pin_current),('完成 / 重新開啟工作',self.complete_current),('分支時間軸和差異',self.branch_timeline),('搜尋歷史版本',self.history_search),('待辦與提醒',self.tasks),('匯入 VS Code',self.import_vscode),('備份與資料',self.backups),('快捷鍵設定',self.hotkey_settings),('新手引導',self.show_onboarding),('切換專注模式',self.toggle_focus),('切換亮色 / 暗色外觀',self.theme)]
         actions=[]
         def refresh():
             w.clear();actions.clear();query=q.text().strip()
@@ -213,11 +216,15 @@ class ContextUI:
         def go():
             i=w.currentRow()
             if 0<=i<len(actions):fn=actions[i];d.accept();C.QTimer.singleShot(0,fn)
+        def step(delta):
+            if w.count():w.setCurrentRow(max(0,min(w.count()-1,w.currentRow()+delta)))
+        G.QShortcut(G.QKeySequence('Down'),q,activated=lambda:step(1))
+        G.QShortcut(G.QKeySequence('Up'),q,activated=lambda:step(-1))
         q.textChanged.connect(refresh);q.returnPressed.connect(go);w.itemDoubleClicked.connect(lambda _:go());refresh();q.setFocus();d.exec()
 
     def hotkey_settings(self):
         if not self.hotkey_controller:W.QMessageBox.information(self,'全域快捷鍵','全域快捷鍵僅在 Windows 啟用。');return
-        d=W.QDialog(self);d.setWindowTitle('全域快捷鍵設定');l=W.QVBoxLayout(d);l.addWidget(label('設定快速記錄快捷鍵（Ctrl / Alt / Shift + 字母、數字、Space 或 F1–F12）'));edit=W.QKeySequenceEdit(G.QKeySequence(self.store.setting('capture_hotkey','Ctrl+Alt+Space')));l.addWidget(edit)
+        d=W.QDialog(self);d.setWindowTitle('全域快捷鍵設定');l=W.QVBoxLayout(d);l.setContentsMargins(24,23,24,22);l.setSpacing(10);l.addWidget(label('設定快速記錄快捷鍵（Ctrl / Alt / Shift + 字母、數字、Space 或 F1–F12）'));edit=W.QKeySequenceEdit(G.QKeySequence(self.store.setting('capture_hotkey','Ctrl+Alt+Space')));l.addWidget(edit)
         def save():
             value=edit.keySequence().toString(G.QKeySequence.PortableText)
             try:self.hotkey_controller.configure(value);self.store.set('capture_hotkey',value);d.accept()

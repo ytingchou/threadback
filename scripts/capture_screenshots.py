@@ -28,17 +28,22 @@ def capture(widget, filename):
 with tempfile.TemporaryDirectory() as tmp:
     store = Store(pathlib.Path(tmp) / 'demo.db')
     main = Main(store)
-    main.resize(1180, 760)
+    main.resize(1320, 820)
     base = store.create('## 目前進度\n\n已確認兩種測試情境，下一步比較結果。\n\n## 給 AI 的 prompt\n\n請先找出效能瓶頸，列出可驗證的假設。\n暫時不要修改程式碼。\n\n- [ ] 整理測試結果\n- [ ] 回覆同事的問題', 'work', 'API 效能調查', 'Project Atlas')
     item = store.get(base)
     store.save(base, item['body'], item['title'], '比較兩份 execution plan，確認差異。', item['project'], 0, 0)
     store.create('整理會議結論及待辦。', 'work', '本週會議記錄', 'Project Atlas')
     store.create('試試不同的 API 回傳格式。', 'capture', '下次想試的方向', 'Project Orbit')
-    main.refresh_workspaces(); main.load(base); capture(main, 'workspace.png')
+    store.create('確認新的資料驗證流程。','work','資料遷移驗證','Project Atlas')
+    store.create('整理待確認的問題和驗收條件。','work','待確認的使用者回報','Project Orbit')
+    store.create('整理要交給 AI 的背景資訊。','capture','下週 Prompt 草稿','Project Atlas')
+    main.refresh_workspaces(); store.pin(base); main.load(base); capture(main, 'workspace.png')
+    main.theme();capture(main,'dark.png');main.theme()
+    main.toggle_focus();capture(main,'focus.png');main.toggle_focus()
     main.workspace.setCurrentIndex(main.workspace.findData('Project Atlas')); capture(main,'project-workspace.png')
-    store.pin(base); main.load(base); capture(main,'pinned.png')
+    main.load(base); capture(main,'pinned.png')
     main.workspace.setCurrentIndex(0); main.load(base)
-    draft = Capture(main); draft.editor.setPlainText('突然想到：\n\n下次測試要加入不同的資料量。\n- [ ] 補上壓力測試情境'); capture(draft,'capture.png')
+    draft = Capture(main); draft.editor.setPlainText('突然想到：\n\n下次測試要加入不同的資料量。\n- [ ] 補上壓力測試情境'); draft.flush(); capture(draft,'capture.png')
     draft.expand(); main.head.setText('臨時插單：壓力測試'); main.next.setText('先準備三種測試資料量。'); main.flush(); capture(main,'return.png')
     task = store.tasks()[0];store.task_schedule(task['id'],'2027-01-05T09:00:00+00:00','2027-01-05T08:00:00+00:00')
     task_dialog = TaskDialog(main); capture(task_dialog,'tasks.png'); task_dialog.close()
@@ -54,6 +59,7 @@ with tempfile.TemporaryDirectory() as tmp:
     parked=store.create('研究另一項假設。','capture','稍後驗證快取策略','Project Atlas');store.park(parked,'time','2026-01-01T09:00:00+00:00')
     def grab_dialog(filename):
         dialog=app.activeModalWidget();capture(dialog,filename);dialog.reject()
+    store.task_schedule(task['id'],'2026-01-01T09:00:00+00:00','2026-01-01T08:00:00+00:00')
     C.QTimer.singleShot(0,lambda:grab_dialog('resume.png')); main.resume_center()
     C.QTimer.singleShot(0,lambda:grab_dialog('parking.png')); main.parking_dialog()
     def grab_park_settings():
@@ -82,7 +88,7 @@ with tempfile.TemporaryDirectory() as tmp:
 try:
     from PIL import Image
     for path in OUTPUT.glob('*.png'):
-        with Image.open(path) as im: result=im.convert('RGB').quantize(colors=256)
+        with Image.open(path) as im: result=im.convert('RGB').quantize(colors=256,dither=Image.Dither.NONE)
         result.save(path,optimize=True)
 except ImportError:
     pass
