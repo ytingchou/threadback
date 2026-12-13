@@ -47,6 +47,15 @@ with tempfile.TemporaryDirectory() as tmp:
     def grab_backup():
         dialog = app.activeModalWidget(); capture(dialog,'backup.png'); dialog.reject()
     C.QTimer.singleShot(0,grab_backup); main.backups()
+    # Additional v0.2 context screens, all populated with demo data.
+    parked=store.create('研究另一項假設。','capture','稍後驗證快取策略','Project Atlas');store.park(parked,'time','2026-01-01T09:00:00+00:00')
+    def grab_dialog(filename):
+        dialog=app.activeModalWidget();capture(dialog,filename);dialog.reject()
+    C.QTimer.singleShot(0,lambda:grab_dialog('resume.png')); main.resume_center()
+    C.QTimer.singleShot(0,lambda:grab_dialog('parking.png')); main.parking_dialog()
+    C.QTimer.singleShot(0,lambda:grab_dialog('stack.png')); main.stack_dialog()
+    branch=store.branch(base,'## 實驗方向\n\n比較不同 cache 策略。');main.load(branch);main.head.setText('測試快取策略');main.flush()
+    C.QTimer.singleShot(0,lambda:grab_dialog('timeline.png')); main.branch_timeline()
     guide = WelcomeDialog(main); capture(guide,'onboarding.png'); guide.close()
     main.allow_exit=True; main.close(); store.close()
 # Optimize PNGs for README and bundled tutorial without changing their dimensions.

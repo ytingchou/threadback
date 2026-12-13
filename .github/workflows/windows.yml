@@ -20,6 +20,14 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m unittest discover -s tests -v
+      - name: Benchmark synthetic workspace
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: python scripts/benchmark.py --count 10000 --output threadback-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Threadback-benchmark
+          path: threadback-benchmark.json
       - name: Package portable program
         run: python -m PyInstaller --noconfirm --clean --windowed --onedir --name Threadback --add-data "docs/screenshots:docs/screenshots" main.py
       - name: Smoke test packaged executable
@@ -52,3 +60,4 @@ jobs:
           path: |
             Threadback-portable-win-x64.zip
             Threadback-portable-win-x64.sha256
+

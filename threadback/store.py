@@ -1,13 +1,15 @@
 """Local durable storage. All mutations are transactional; no network access."""
 import contextlib, datetime as dt, hashlib, json, os, pathlib, sqlite3, tempfile, uuid, zipfile
 
-SCHEMA = 1
+from .context_features import ContextFeatures, unpack_body
+
+SCHEMA = 2
 
 def now(): return dt.datetime.now(dt.timezone.utc).isoformat()
 def uid(): return str(uuid.uuid4())
 
-class Store:
-    def __init__(self, path):
+class Store(ContextFeatures):
+    def __init__(self, path, maintenance=False):
         self.path=pathlib.Path(path); self.path.parent.mkdir(parents=True, exist_ok=True)
         self.db=sqlite3.connect(self.path, timeout=5)
         self.db.row_factory=sqlite3.Row
@@ -15,16 +17,20 @@ class Store:
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA synchronous=FULL')
         version=self.db.execute('PRAGMA user_version').fetchone()[0]
-        if version not in (0,SCHEMA): raise ValueError('Unsupported database version')
+        if maintenance:
+            if version!=SCHEMA:raise ValueError('Maintenance requires current schema')
+            self.db.execute('PRAGMA cache_size=-4096');return
+        if version not in (0,1,SCHEMA): raise ValueError('Unsupported database version')
         self.db.executescript('''
         CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', project TEXT NOT NULL DEFAULT '', next_step TEXT NOT NULL DEFAULT '', parent TEXT REFERENCES items(id), base_revision TEXT, cursor INTEGER DEFAULT 0, scroll INTEGER DEFAULT 0, status TEXT DEFAULT 'open', updated TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS revisions(id TEXT PRIMARY KEY,item TEXT REFERENCES items(id), body TEXT,title TEXT,next_step TEXT,created TEXT);
         CREATE TABLE IF NOT EXISTS frames(seq INTEGER PRIMARY KEY AUTOINCREMENT, item TEXT REFERENCES items(id), cursor INTEGER,scroll INTEGER,created TEXT);
         CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY,value TEXT);
         CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY,item TEXT REFERENCES items(id),line INTEGER,text TEXT,done INTEGER DEFAULT 0,due TEXT,reminder TEXT,ack INTEGER DEFAULT 0);
-        PRAGMA user_version=1;
         ''')
         if self.db.execute('PRAGMA quick_check').fetchone()[0]!='ok': raise ValueError('Database integrity failure')
+        self.init_context()
+        self.db.execute('PRAGMA cache_size=-4096')
     @contextlib.contextmanager
     def tx(self):
         with self.db: yield self.db
@@ -69,11 +75,13 @@ class Store:
             old=self.get(id)
             if old is None: raise ValueError('Missing item')
             changed=(old['body'],old['title'],old['next_step'],old['project'])!=(body,title,next_step,project)
-            self.db.execute('UPDATE items SET body=?,title=?,next_step=?,project=?,cursor=?,scroll=?,updated=? WHERE id=?',(body,title,next_step,project,cursor,scroll,now() if changed else old['updated'],id))
             if changed:
+                self.db.execute('UPDATE items SET body=?,title=?,next_step=?,project=?,cursor=?,scroll=?,updated=? WHERE id=?',(body,title,next_step,project,cursor,scroll,now(),id))
                 self._revision(id); self._sync_tasks(id,body)
+            else:self.db.execute('UPDATE items SET cursor=?,scroll=? WHERE id=?',(cursor,scroll,id))
     def activate(self,id):
         with self.tx(): self._set('active',id)
+        if id and self.get(id):self.surface_project(self.get(id)['project'])
     def _push(self,source):
         if source and self.get(source):
             x=self.get(source); self.db.execute('INSERT INTO frames(item,cursor,scroll,created) VALUES(?,?,?,?)',(source,x['cursor'],x['scroll'],now()))
@@ -84,7 +92,7 @@ class Store:
     def branch(self,source,body):
         with self.tx():
             p=self.get(source); base=self._revision(source); id=self._new(body,'branch','',p['project'],source,base); self._sync_tasks(id,body); self._push(source); self._set('active',id); return id
-    def frame(self): return self.db.execute('SELECT f.*,i.title,i.body,i.next_step FROM frames f JOIN items i ON i.id=f.item WHERE i.status!=\'deleted\' ORDER BY seq DESC LIMIT 1').fetchone()
+    def frame(self): return self.db.execute('SELECT f.*,i.title,substr(i.body,1,240) AS body,i.next_step FROM frames f JOIN items i ON i.id=f.item WHERE i.status!=\'deleted\' ORDER BY seq DESC LIMIT 1').fetchone()
     def back(self):
         with self.tx():
             r=self.frame()
@@ -125,7 +133,10 @@ class Store:
             else:self.db.execute('INSERT INTO tasks(id,item,line,text,done) VALUES(?,?,?,?,?)',(uid(),id,n,text,done))
         for r in old:
             if r['id'] not in used:self.db.execute('DELETE FROM tasks WHERE id=?',(r['id'],))
-    def tasks(self):return self.db.execute("SELECT t.*,i.title,i.project FROM tasks t JOIN items i ON i.id=t.item WHERE i.status!='deleted' ORDER BY t.done, CASE WHEN due IS NULL THEN 1 ELSE 0 END,due").fetchall()
+    def tasks(self,project=None):
+        sql="SELECT t.*,i.title,i.project FROM tasks t JOIN items i ON i.id=t.item WHERE i.status!='deleted'";args=[]
+        if project is not None:sql+=' AND i.project=?';args.append(project)
+        return self.db.execute(sql+' ORDER BY t.done, CASE WHEN due IS NULL THEN 1 ELSE 0 END,due',args).fetchall()
     def task_schedule(self,id,due,reminder):
         with self.tx():self.db.execute('UPDATE tasks SET due=?,reminder=?,ack=0 WHERE id=?',(due,reminder,id))
     def task_done(self,id):
@@ -138,10 +149,12 @@ class Store:
     def due(self):return self.db.execute("SELECT t.* FROM tasks t JOIN items i ON i.id=t.item WHERE t.done=0 AND t.ack=0 AND t.reminder IS NOT NULL AND t.reminder<=? AND i.status!='deleted'",(now(),)).fetchall()
     def ack(self,id):
         with self.tx():self.db.execute('UPDATE tasks SET ack=1 WHERE id=?',(id,))
-    def revisions(self,id):return self.db.execute('SELECT * FROM revisions WHERE item=? ORDER BY created DESC',(id,)).fetchall()
+    def revisions(self,id):
+        rows=self.db.execute("SELECT id,item,title,next_step,created,CASE WHEN typeof(body)='text' THEN substr(body,1,240) ELSE '[已壓縮版本]' END AS body FROM revisions WHERE item=? ORDER BY created DESC",(id,)).fetchall()
+        return rows
     def restore_revision(self,id,rev):
         with self.tx():
-            r=self.db.execute('SELECT * FROM revisions WHERE id=? AND item=?',(rev,id)).fetchone()
+            r=self.revision_detail(id,rev)
             if not r:raise ValueError('Missing revision')
             self.db.execute('UPDATE items SET body=?,title=?,next_step=?,updated=? WHERE id=?',(r['body'],r['title'],r['next_step'],now(),id));self._revision(id);self._sync_tasks(id,r['body'])
     def delete(self,id):
@@ -149,36 +162,30 @@ class Store:
     def recover(self,id):
         with self.tx():self.db.execute("UPDATE items SET status='open' WHERE id=?",(id,))
     def backup(self,dest):
-        dest=pathlib.Path(dest); tmp=dest.with_name(dest.name+'.partial')
-        with tempfile.TemporaryDirectory() as d:
-            snapshot=pathlib.Path(d)/'threadback.db'
-            with contextlib.closing(sqlite3.connect(snapshot)) as target:self.db.backup(target); assert target.execute('PRAGMA integrity_check').fetchone()[0]=='ok'
-            data=snapshot.read_bytes(); manifest={'format':1,'schema':SCHEMA,'created':now(),'sha256':hashlib.sha256(data).hexdigest()}
-            try:
-                with zipfile.ZipFile(tmp,'w',zipfile.ZIP_DEFLATED) as z:z.writestr('manifest.json',json.dumps(manifest));z.writestr('threadback.db',data)
-                with zipfile.ZipFile(tmp) as z:assert z.testzip() is None
-                os.replace(tmp,dest)
-            finally:tmp.unlink(missing_ok=True)
+        from .backup_io import create_backup
+        create_backup(self.db,dest,SCHEMA)
     @staticmethod
     def restore(src,dest):
-        dest=pathlib.Path(dest)
-        if dest.exists():raise ValueError('Select a new database path')
-        with zipfile.ZipFile(src) as z:
-            if sorted(z.namelist())!=['manifest.json','threadback.db']:raise ValueError('Invalid archive')
-            if z.getinfo('threadback.db').file_size>2*1024**3:raise ValueError('Archive too large')
-            if z.getinfo('manifest.json').file_size>65536:raise ValueError('Invalid manifest')
-            manifest=json.loads(z.read('manifest.json'));data=z.read('threadback.db')
-            if manifest['format']!=1 or manifest['schema']!=SCHEMA or hashlib.sha256(data).hexdigest()!=manifest['sha256']:raise ValueError('Invalid backup')
-        dest.parent.mkdir(parents=True,exist_ok=True)
-        with tempfile.NamedTemporaryFile(dir=dest.parent,delete=False) as f:f.write(data);tmp=pathlib.Path(f.name)
-        try:
-            with contextlib.closing(sqlite3.connect(tmp)) as db:
-                if db.execute('PRAGMA integrity_check').fetchone()[0]!='ok' or db.execute('PRAGMA user_version').fetchone()[0]!=SCHEMA or db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Database check failed')
-            os.link(tmp,dest)
-        finally:tmp.unlink(missing_ok=True)
+        from .backup_io import restore_backup
+        restore_backup(src,dest,(1,SCHEMA))
+    @staticmethod
+    def verify_backup(src):
+        from .backup_io import verify_backup
+        return verify_backup(src,(1,SCHEMA))
     def export(self,dest):
+        # Stream the portable Markdown export instead of materializing all notes at once.
         with zipfile.ZipFile(dest,'w',zipfile.ZIP_DEFLATED) as z:
-            rows=[dict(r) for r in self.items()]
-            for r in rows:z.writestr('notes/'+r['id']+'.md',r['body'])
-            z.writestr('metadata.json',json.dumps({'items':rows,'tasks':[dict(r) for r in self.tasks()],'frames':[dict(r) for r in self.db.execute('SELECT * FROM frames')]},ensure_ascii=False,indent=2))
+            for r in self.db.execute("SELECT id,body FROM items WHERE status!='deleted'"):
+                z.writestr('notes/'+r['id']+'.md',r['body'])
+            with z.open('metadata.json','w') as out:
+                out.write(b'{"items":[');first=True
+                for r in self.db.execute("SELECT * FROM items WHERE status!='deleted'"):
+                    if not first:out.write(b',')
+                    out.write(json.dumps(dict(r),ensure_ascii=False).encode('utf-8'));first=False
+                for key,rows in [('tasks',self.tasks()),('frames',self.db.execute('SELECT * FROM frames')),('parking',self.db.execute('SELECT * FROM parking')),('pinned',self.db.execute('SELECT * FROM pinned'))]:
+                    out.write(('],"'+key+'":[').encode());first=True
+                    for r in rows:
+                        if not first:out.write(b',')
+                        out.write(json.dumps(dict(r),ensure_ascii=False).encode('utf-8'));first=False
+                out.write(b']}')
     def close(self):self.db.close()

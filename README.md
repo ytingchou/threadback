@@ -33,7 +33,7 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 ### First-run walkthrough
 
-![Six-step first-run walkthrough](docs/screenshots/onboarding.png)
+![Eight-step first-run walkthrough](docs/screenshots/onboarding.png)
 
 <details>
 <summary>View more screenshots — quick capture, interruption recovery, tasks, VS Code import and backup</summary>
@@ -46,6 +46,14 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 | --- | --- |
 | ![Tasks and reminders](docs/screenshots/tasks.png) | ![Import unsaved VS Code tabs](docs/screenshots/vscode-import.png) |
 
+| Resume center | Context stack |
+| --- | --- |
+| ![Resume center](docs/screenshots/resume.png) | ![Context stack](docs/screenshots/stack.png) |
+
+| Thought parking | Branch timeline |
+| --- | --- |
+| ![Thought parking](docs/screenshots/parking.png) | ![Branch timeline](docs/screenshots/timeline.png) |
+
 ![Backup and export](docs/screenshots/backup.png)
 
 </details>
@@ -54,9 +62,15 @@ Screenshots of the running Qt application with a fictional local workspace (desk
 
 | Feature | Description |
 | --- | --- |
-| Guided onboarding | Six short steps with actual interface screenshots; skip or reopen the guide anytime. |
+| Guided onboarding | Eight short steps with actual interface screenshots; skip or reopen the guide anytime. |
 | Quick capture | Open a small writing window from anywhere and capture text without naming or classifying it first. |
 | Interruption recovery | Turn a capture into a work item and return to the previous note, cursor, and scroll position. |
+| Context stack | Jump to any saved return point without consuming the others. |
+| Resume center | See last active work, pending return points, ready parked ideas and due tasks in one place. |
+| Thought parking | Park work until a time, completion of another item, or activation of a project; also retrieve manually. |
+| Project workspaces | Scope recent notes, search and tasks by project in the same local database; pin key notes. |
+| Command palette | Ctrl+Shift+P to find actions quickly. |
+| History and search | Trigram search (including Chinese and code), past revision search, tree, diff and restore. |
 | Branching thoughts | Explore a separate approach and bring selected conclusions back to the original work. |
 | VS Code import | Recover unsaved text backups across workspaces or import a live export; preview and select individual tabs. |
 | Markdown workspace | Write, preview, search, and organize notes by project. |
@@ -82,11 +96,11 @@ The executable must remain alongside its bundled dependencies.
 
 For networks where GitHub Release downloads are unavailable, the same portable ZIP is stored directly in each released Git tag as an ordinary Git file (not Git LFS).
 
-Example for v0.1.2:
+Example for v0.2.0:
 
 ~~~powershell
-git clone --depth 1 --branch v0.1.2 https://github.com/ytingchou/threadback.git threadback-v0.1.2
-cd threadback-v0.1.2
+git clone --depth 1 --branch v0.2.0 https://github.com/ytingchou/threadback.git threadback-v0.2.0
+cd threadback-v0.2.0
 Expand-Archive -Path release/Threadback-portable-win-x64.zip -DestinationPath portable
 .\portable\Threadback\Threadback.exe
 ~~~
@@ -103,7 +117,7 @@ Development snapshots are available from successful [Windows portable build](htt
 
 ## Getting started
 
-A new, empty workspace displays a six-step **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button. Existing workspaces continue normally after upgrading. The screenshots use sample data only; the guide does not create any notes.
+A new, empty workspace displays a eight-step **新手引導** on first launch. Skip or finish to start writing immediately; reopen it anytime using the sidebar button. Existing workspaces are migrated automatically to schema 2; the resume center opens on launch by default (can be disabled). The screenshots use sample data only; the guide does not create any notes.
 
 1. **Write:** Open Threadback and start typing. A title and project are optional.
 2. **Capture:** Press Ctrl+Alt+Space (if available) to open a quick-capture window. Write or paste an idea.
@@ -135,6 +149,7 @@ Open **匯入 VS Code 未存檔分頁** in the sidebar.
 | Shortcut | Action |
 | --- | --- |
 | Ctrl + Alt + Space | Global quick capture (Windows, if available) |
+| Ctrl + Shift + P | Command palette |
 | Ctrl + N | Quick capture |
 | Ctrl + K | Focus search |
 | Ctrl + Alt + Left | Return to the previous interruption point |
@@ -148,9 +163,9 @@ Open **匯入 VS Code 未存檔分頁** in the sidebar.
 
 Threadback stores its data locally in **data/threadback.db**, next to the executable. SQLite WAL with FULL synchronization protects successfully committed changes. Text is saved automatically after a short interval; input not yet committed may be lost if the process is forcibly terminated.
 
-- Closing the window hides it to the system tray when available. Use **完全退出** to exit completely.
+- A second instance using the same database activates the existing window. The global capture shortcut is configurable from the command palette. Closing the window hides it to the system tray when available. Use **完全退出** to exit completely.
 - Reminders are checked while the app is running. Overdue reminders are checked on the next launch; notifications are best effort.
-- Automatic daily backups are enabled by default and retain seven daily snapshots in the database directory.
+- Automatic daily backups retain seven snapshots. Backups are checked for SQLite integrity and SHA-256 before publication; restores verify the archive again. Old revisions are losslessly compressed in background batches without deleting branch history.
 - Use **備份與資料** to export a complete database backup, export Markdown and metadata, or restore to a new database.
 - Backups are not encrypted. Move or copy the entire portable directory only after exiting the application.
 
@@ -186,6 +201,10 @@ python -m venv .venv
 ~~~powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ~~~
+
+### Benchmark
+
+Run `python scripts/benchmark.py --count 10000` for a synthetic offscreen Qt/SQLite workload. Windows CI stores results in the `Threadback-benchmark` artifact. Measures workspace open, p95 switch/search latency, working-set memory and short tray-idle CPU. These are not a cold-start or long-duration company VM benchmark.
 
 ### Regenerate screenshots
 
@@ -234,14 +253,12 @@ Existing release tags are never overwritten. A manual retry for a missing releas
 Threadback is an early preview. Areas planned for further development include:
 
 - [ ] Managed images and attachments
-- [ ] Improved search indexing and task anchors
-- [ ] Startup shortcut and single-instance activation
-- [ ] Richer context packages and navigation history
-- [ ] Background version compaction and stronger recovery testing
-- [ ] Accessibility, DPI, memory and latency benchmarks
+- [ ] Stable task anchors across text edits
+- [ ] Richer external context packages and application navigation
+- [ ] Accessibility, DPI and extended Windows VM soak testing
 - [ ] Signed Windows builds
 
-The current release supports text-based workflows. Real-world memory consumption and long-running performance have not yet been benchmarked. External application state, such as VS Code sessions, is not restored. The unsigned executable may be subject to your organization's execution policy.
+The current release supports text-based workflows. Synthetic 10,000-note benchmarks are automated; real company VM and long-running performance remain to be validated. External application state, such as VS Code sessions, is not restored. The unsigned executable may be subject to your organization's execution policy.
 
 ## Feedback
 
@@ -250,3 +267,4 @@ Use [GitHub Issues](https://github.com/ytingchou/threadback/issues) to report bu
 ## License
 
 Source is provided for the repository owner's use and review. No open-source license has been granted yet. Third-party dependencies retain their applicable license terms; review redistribution requirements before broader distribution.
+
